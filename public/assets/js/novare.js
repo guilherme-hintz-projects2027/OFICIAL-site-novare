@@ -12,15 +12,7 @@
         });
     }
 
-    /* ---------- Altura da tarja: o menu fixo para logo abaixo dela ---------- */
-    const faixa = document.querySelector('.tarja');
-    if (faixa && window.ResizeObserver) {
-        new ResizeObserver(function () {
-            document.documentElement.style.setProperty('--tarja', faixa.offsetHeight + 'px');
-        }).observe(faixa);
-    }
-
-    /* ---------- Tarja do topo: frases em slide, 3 s cada ---------- */
+    /* ---------- Tarja do topo: frases em slide, 3,5 s cada ---------- */
     const tarja = document.querySelector('[data-tarja]');
     if (tarja && tarja.children.length > 1) {
         const frases = Array.from(tarja.children);
@@ -44,7 +36,7 @@
             sai.setAttribute('aria-hidden', 'true');
             entra.classList.add('ativa');
             entra.removeAttribute('aria-hidden');
-        }, 3000);
+        }, 3500);
     }
 
     /* ---------- Selects/inputs que enviam o form ao mudar ---------- */

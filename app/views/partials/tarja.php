@@ -1,19 +1,16 @@
 <?php
 /**
- * Tarja azul do topo: frases em slide, uma por vez, em caixa alta. Fica fixa no alto durante a rolagem.
+ * Tarja azul do topo: frases em slide, uma por vez, em caixa alta.
  * As frases ficam em SiteContent::TARJA. Sem JavaScript aparece só a primeira.
  * O slide roda em novare.js ([data-tarja]). À direita, o botão de idioma (Idioma.php):
  * é um formulário, funciona sem JavaScript e não cria endereço novo para o Google.
  */
 ?>
 <style>
-    /* z-index acima das sugestões da busca (60): ao rolar, elas passam por baixo da tarja */
-    .tarja { position: sticky; top: 0; z-index: 70; background: #006590; color: #fff; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .025em; }
-    /* o menu também é fixo: para logo abaixo da tarja. novare.js mede a altura real em --tarja */
-    .menu-topo { top: var(--tarja, 32px); }
+    .tarja { background: #006590; color: #fff; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .025em; }
     .tarja-linha { max-width: 80rem; margin: 0 auto; padding: 4px 24px; min-height: 32px; display: flex; align-items: center; gap: 12px; }
     /* todas as frases na mesma célula: a altura é a da maior e a página não pula na troca */
-    .tarja-frases { flex: 1 1 0; min-width: 0; display: grid; overflow: hidden; margin: 0; padding: 0; list-style: none; text-align: center; text-transform: uppercase; }
+    .tarja-frases { flex: 1 1 0; min-width: 0; display: grid; overflow: hidden; margin: 0; padding: 0; list-style: none; text-align: center; text-transform: uppercase; font-size: 11px; }
     .tarja-frases li { grid-area: 1 / 1; align-self: center; visibility: hidden; opacity: 0; transform: translateX(100%); transition: transform .5s ease, opacity .5s ease, visibility 0s linear .5s; }
     .tarja-frases li.saiu { transform: translateX(-100%); }
     .tarja-frases li.ativa { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
@@ -26,7 +23,7 @@
     .idioma svg { width: 20px; height: 14px; border-radius: 2px; display: block; }
     @media (min-width: 768px) { .tarja-linha::before { content: ''; flex: none; width: 112px; } .idioma { width: 112px; justify-content: flex-end; } }
     @media (max-width: 767px) { .idioma span { display: none; } .idioma button { padding: 5px; } }
-    @media (max-width: 767px) { .menu-topo { top: var(--tarja, 36px); } .tarja { font-size: 11px; line-height: 14px; } .tarja-linha { padding: 4px 16px; } }
+    @media (max-width: 767px) { .tarja { font-size: 11px; line-height: 14px; } .tarja-frases { font-size: 10px; line-height: 13px; } .tarja-linha { padding: 4px 16px; } }
     @media (prefers-reduced-motion: reduce) { .tarja-frases li, .tarja-frases li.saiu { transform: none; transition: none; } }
 </style>
 <div class="tarja">
