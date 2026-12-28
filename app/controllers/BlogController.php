@@ -192,7 +192,7 @@ final class BlogController
     /** Capa: imagem_capa do painel; senão a montada com os produtos (BlogImagem); senão a foto do 1o SKU citado. */
     private function capa(array $post, ?array $produtos = null): ?string
     {
-        $capa = trim((string) ($post['imagem_capa'] ?? '')) ?: (BlogImagem::capa((string) $post['slug'])['url'] ?? '');
+        $capa = Midia::url($post['imagem_capa'] ?? '') ?: (BlogImagem::capa((string) $post['slug'])['url'] ?? '');
         if ($capa !== '') {
             return $capa;
         }
@@ -207,7 +207,7 @@ final class BlogController
     /** O alt do painel descreve a capa do painel. Na capa montada, o alt é a lista do que aparece nela. */
     private static function capaAlt(array $post): string
     {
-        $auto = trim((string) ($post['imagem_capa'] ?? '')) === '' ? (BlogImagem::capa((string) $post['slug'])['alt'] ?? '') : '';
+        $auto = Midia::url($post['imagem_capa'] ?? '') === '' ? (BlogImagem::capa((string) $post['slug'])['alt'] ?? '') : '';
         return $auto ?: (trim((string) ($post['imagem_alt'] ?? '')) ?: (string) $post['titulo']);
     }
 

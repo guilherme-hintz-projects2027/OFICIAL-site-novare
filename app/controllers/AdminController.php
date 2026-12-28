@@ -10,12 +10,9 @@ declare(strict_types=1);
  */
 final class AdminController
 {
-    private const UPLOAD_DIR  = APP_ROOT . '/public/assets/uploads';
-    private const UPLOAD_URL  = '/assets/uploads';
-
     /** Tipos de imagem e dimensões mínimas (px) por uso — garante responsividade. */
     private const REGRAS_IMG = [
-        'banner'    => ['min_w' => 1280, 'min_h' => 520,  'rotulo' => 'Banner (hero)',     'rec' => '1920 × 1080 px (16:9), paisagem'],
+        'banner'    => ['min_w' => 1920, 'min_h' => 1080, 'rotulo' => 'Banner', 'rec' => '1920 × 1080 px'],
         'categoria' => ['min_w' => 300,  'min_h' => 300,  'rotulo' => 'Imagem de categoria', 'rec' => '600 × 600 px, quadrada'],
         'logo'      => ['min_w' => 120,  'min_h' => 40,   'rotulo' => 'Logotipo',           'rec' => 'PNG transparente, ~600 × 200 px'],
     ];
@@ -68,6 +65,13 @@ final class AdminController
     /** GET /settings-admin (interno) */
     private function dashboard(): void
     {
+        // Com o banco fora, o painel mostraria os padrões e "Salvar" gravaria por cima do que existe.
+        if (Settings::falhou()) {
+            http_response_code(503);
+            header('Content-Type: text/plain; charset=utf-8');
+            echo 'O banco de dados não respondeu. Nada foi alterado. Atualize a página em instantes.';
+            return;
+        }
         $repo = ProductRepository::create();
 
         // Resolve os "Top" salvos para exibir nome/imagem dos produtos arrastáveis.
@@ -76,7 +80,7 @@ final class AdminController
             $skus = SiteContent::topSkus($chave);
             $tops[$chave] = [
                 'rotulo'   => $rotulo,
-                'produtos' => $skus ? $repo->porSkus($skus) : [],
+                'produtos' => $skus ? $repo->porSkus($skus) : SiteContent::topProdutos($chave, $repo),
             ];
         }
 
@@ -89,7 +93,8 @@ final class AdminController
         $this->render('dashboard', [
             'flash'      => $this->consumirFlash(),
             'logo'       => SiteContent::logo(),
-            'banners'    => SiteContent::banners(),
+            'banners'    => SiteContent::bannersPainel(),
+            'cats_salvas' => array_filter((array) Settings::get('categorias_imagens', []), 'is_string'),
             'cats'       => $cats,
             'tops'       => $tops,
             'regras'     => self::REGRAS_IMG,
@@ -107,19 +112,21 @@ final class AdminController
 
         switch ($secao) {
             case 'logo':
-                Settings::set('logo', trim((string) ($_POST['logo'] ?? '')) ?: SiteContent::LOGO_PADRAO);
+                $logo = trim((string) ($_POST['logo'] ?? ''));
+                if (!$this->logoValido($logo)) {
+                    $msg = 'ERRO: o logo chegou incompleto e NÃO foi salvo. O logo atual continua no ar. Envie de novo.';
+                    break;
+                }
+                Settings::set('logo', $logo);
                 $msg = 'Logo atualizado.';
                 break;
 
             case 'banners':
-                Settings::set('banners', $this->jsonInput('banners'));
-                $msg = 'Banners atualizados.';
+                $msg = $this->salvarBanners($this->jsonInput('banners'));
                 break;
 
             case 'categorias':
-                $map = $this->jsonInput('categorias_imagens');
-                Settings::set('categorias_imagens', is_array($map) ? $map : []);
-                $msg = 'Imagens das categorias atualizadas.';
+                $msg = $this->salvarCategorias($this->jsonInput('categorias_imagens'));
                 break;
 
             case 'top_canetas':
@@ -127,7 +134,11 @@ final class AdminController
             case 'top_garrafas':
             case 'top_mochilas':
                 $skus = $this->jsonInput('skus');
-                Settings::set($secao, is_array($skus) ? array_values($skus) : []);
+                if (!is_array($skus)) {
+                    $msg = 'ERRO: a lista chegou incompleta e NÃO foi salva. Tente de novo.';
+                    break;
+                }
+                Settings::set($secao, array_values($skus));
                 $msg = (self::TOPS[$secao] ?? 'Ranking') . ' atualizado.';
                 break;
 
@@ -412,7 +423,11 @@ final class AdminController
     {
         header('Content-Type: application/json; charset=utf-8');
         if (!AdminAuth::logado()) {
-            $this->jsonOut(['ok' => false, 'erro' => 'Sessão expirada.'], 401);
+            $this->jsonOut(['ok' => false, 'erro' => 'Sessão expirada. Entre de novo no painel.'], 401);
+        }
+        // acima do post_max_size o PHP descarta TUDO, e o erro parecia ser de token
+        if (!$_POST && !$_FILES && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+            $this->jsonOut(['ok' => false, 'erro' => 'Arquivo maior que o limite do servidor (' . ini_get('post_max_size') . ').'], 413);
         }
         if (!AdminAuth::csrfValido($_POST['csrf'] ?? ($_SERVER['HTTP_X_CSRF'] ?? null))) {
             $this->jsonOut(['ok' => false, 'erro' => 'Token inválido.'], 403);
@@ -497,16 +512,17 @@ final class AdminController
                 $extFinal = 'mp4';
             }
             
-            if (!is_dir(self::UPLOAD_DIR)) {
-                @mkdir(self::UPLOAD_DIR, 0775, true);
+            $bin = is_uploaded_file($f['tmp_name']) ? @file_get_contents($f['tmp_name']) : false;
+            if ($bin === false || strlen($bin) !== (int) ($f['size'] ?? -1)) {
+                return ['ok' => false, 'erro' => 'O vídeo chegou incompleto. Envie de novo.'];
             }
-            $nome = 'banner_video_' . bin2hex(random_bytes(6)) . '.' . $extFinal;
-            if (!@move_uploaded_file($f['tmp_name'], self::UPLOAD_DIR . '/' . $nome)) {
-                return ['ok' => false, 'erro' => 'Não foi possível salvar o arquivo de vídeo.'];
+            $url = $this->guardarMidia($bin, $extFinal, 'banner');
+            if ($url === null) {
+                return ['ok' => false, 'erro' => 'Não foi possível guardar o vídeo. Nada foi alterado; tente de novo.'];
             }
             return [
                 'ok'      => true,
-                'url'     => self::UPLOAD_URL . '/' . $nome,
+                'url'     => $url,
                 'largura' => 1920,
                 'altura'  => 1080,
                 'video'   => true
@@ -534,36 +550,96 @@ final class AdminController
                 $w, $h, $regra['rotulo'], $regra['min_w'], $regra['min_h'], $regra['rec']
             )];
         }
-        // LOGO: grava como data URI base64 (vai para o banco em Settings), em vez de
-        // um arquivo solto. A pasta public/assets/uploads NÃO é versionada no Git nem
-        // enviada pelo FTP-Deploy, então um arquivo ali desaparece a cada limpeza/reset
-        // do servidor e o logo caía no genérico. No banco, sobrevive a qualquer deploy.
+        if ($tipo === 'banner' && abs($w / $h - 16 / 9) > 0.02) {
+            return ['ok' => false, 'erro' => sprintf('A imagem tem %d×%d. O banner precisa ser 1920×1080 (16:9), senão seria cortado.', $w, $h)];
+        }
+        $bin = is_uploaded_file($f['tmp_name']) ? @file_get_contents($f['tmp_name']) : false;
+        if ($bin === false || strlen($bin) !== (int) ($f['size'] ?? -1) || !Midia::imagemInteira($bin, $mime)) {
+            return ['ok' => false, 'erro' => 'A imagem chegou incompleta ou está corrompida. Exporte e envie de novo.'];
+        }
+        // LOGO: data URI base64 dentro de Settings (servido em /media/logo.*).
         if ($tipo === 'logo') {
-            if (($f['size'] ?? 0) > 1024 * 1024) {
+            if (strlen($bin) > 1024 * 1024) {
                 return ['ok' => false, 'erro' => 'Logo acima de 1 MB. Use um PNG leve (~600×200 px).'];
             }
-            $bin = @file_get_contents($f['tmp_name']);
-            if ($bin === false) {
-                return ['ok' => false, 'erro' => 'Não foi possível ler a imagem do logo.'];
-            }
-            return [
-                'ok'      => true,
-                'url'     => 'data:' . $mime . ';base64,' . base64_encode($bin),
-                'largura' => $w,
-                'altura'  => $h,
-            ];
+            return ['ok' => true, 'url' => 'data:' . $mime . ';base64,' . base64_encode($bin), 'largura' => $w, 'altura' => $h];
         }
-
-        if (!is_dir(self::UPLOAD_DIR)) {
-            @mkdir(self::UPLOAD_DIR, 0775, true);
+        // Banner e categoria: original no banco, cópia em disco (ver Midia).
+        $url = $this->guardarMidia($bin, $extPorMime[$mime], $tipo === 'categoria' ? 'categoria' : 'banner');
+        if ($url === null) {
+            return ['ok' => false, 'erro' => 'Não foi possível guardar a imagem. Nada foi alterado; tente de novo.'];
         }
-        $nome = $tipo . '_' . bin2hex(random_bytes(6)) . '.' . $extPorMime[$mime];
-        if (!@move_uploaded_file($f['tmp_name'], self::UPLOAD_DIR . '/' . $nome)) {
-            return ['ok' => false, 'erro' => 'Não foi possível salvar a imagem.'];
-        }
-        return ['ok' => true, 'url' => self::UPLOAD_URL . '/' . $nome, 'largura' => $w, 'altura' => $h];
+        return ['ok' => true, 'url' => $url, 'largura' => $w, 'altura' => $h];
     }
 
+    private function guardarMidia(string $bin, string $ext, string $tipo): ?string
+    {
+        try {
+            return Midia::guardar($bin, $ext, $tipo);
+        } catch (Throwable $e) {
+            error_log('[Admin] mídia: ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    /** Só grava se TODOS os banners tiverem imagem que existe; senão mantém os que estão no ar. */
+    private function salvarBanners(mixed $lista): string
+    {
+        if (!is_array($lista)) {
+            return 'ERRO: os banners chegaram incompletos e NÃO foram salvos. Os atuais continuam no ar. Tente de novo.';
+        }
+        $novo = [];
+        foreach (array_values($lista) as $i => $b) {
+            $img = $this->imagemConfirmada(is_array($b) ? ($b['imagem'] ?? '') : '', 'banner');
+            if ($img === '') {
+                return 'ERRO: o banner #' . ($i + 1) . ' está sem imagem. Nada foi salvo; envie a imagem ou remova esse banner.';
+            }
+            $link = trim((string) ($b['cta_link'] ?? ''));
+            $ok   = SiteContent::linkBanner($link);
+            if ($link !== '' && $ok === '') {
+                return 'ERRO: o link do banner #' . ($i + 1) . ' não é válido. Nada foi salvo.';
+            }
+            $novo[] = ['imagem' => $img, 'titulo' => mb_substr(trim((string) ($b['titulo'] ?? '')), 0, 150), 'cta_link' => $ok];
+        }
+        Settings::set('banners', $novo);
+        return $novo ? 'Banners atualizados.' : 'Lista vazia: a home voltou a mostrar os banners padrão.';
+    }
+
+    private function salvarCategorias(mixed $map): string
+    {
+        if (!is_array($map)) {
+            return 'ERRO: as imagens chegaram incompletas e NÃO foram salvas. As atuais continuam no ar. Tente de novo.';
+        }
+        $novo = [];
+        foreach ($map as $cat => $url) {
+            $img = $this->imagemConfirmada($url, 'categoria');
+            if ($img !== '') {
+                $novo[(string) $cat] = $img;
+            }
+        }
+        Settings::set('categorias_imagens', $novo);
+        return 'Imagens das categorias atualizadas.';
+    }
+
+    /** URL que existe de verdade (envio antigo passa para o banco), ou ''. */
+    private function imagemConfirmada(mixed $url, string $tipo): string
+    {
+        $url = is_string($url) ? Midia::url($url) : '';
+        if ($url === '' || (!str_starts_with($url, '/') && !preg_match('#^https?://#i', $url))) {
+            return '';
+        }
+        return Midia::adotar($url, $tipo);
+    }
+
+    private function logoValido(string $logo): bool
+    {
+        if (!preg_match('#^data:(image/(?:png|jpeg|webp));base64,(.+)$#s', $logo, $m)) {
+            // svg/gif antigos e caminhos continuam aceitos se já for o logo em uso
+            return $logo !== '' && ($logo === SiteContent::logo() || Midia::url($logo) !== '') && !str_starts_with($logo, 'data:image/png');
+        }
+        $bin = base64_decode($m[2], true);
+        return $bin !== false && Midia::imagemInteira($bin, $m[1]);
+    }
     /* ========================= HELPERS ========================= */
 
     private function exigirLogin(): void
@@ -577,11 +653,8 @@ final class AdminController
     private function jsonInput(string $campo): mixed
     {
         $raw = $_POST[$campo] ?? '';
-        if (!is_string($raw) || $raw === '') {
-            return [];
-        }
-        $dec = json_decode($raw, true);
-        return $dec === null && json_last_error() !== JSON_ERROR_NONE ? [] : $dec;
+        // null = veio vazio ou cortado. Devolver [] aqui apagava tudo o que estava salvo.
+        return is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
     }
 
     /** Primeira imagem real cadastrada para uma categoria (fallback do site). */

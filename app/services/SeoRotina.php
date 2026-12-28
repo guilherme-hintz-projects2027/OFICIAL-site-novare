@@ -147,6 +147,11 @@ final class SeoRotina
                 });
             }
 
+            self::passo($e, 'midias', static function (): ?array {
+                $n = Midia::conferir();
+                return $n ? ['refeitas' => $n, 'em' => date('Y-m-d H:i:s')] : null;
+            });
+
             self::passo($e, 'alertas', static fn (): array => self::alertas($pdo));
 
             self::passo($e, 'imagens', static function () use ($pdo, $fotos): ?array {

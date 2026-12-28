@@ -81,6 +81,12 @@ try {
         case (bool) preg_match('#^/media/logo\.(png|jpg|webp|svg|gif)$#', $path):
             SiteContent::servirLogo();
             break;
+        // imagem do painel cuja cópia em disco sumiu: refaz pelo banco
+        case (bool) preg_match('#^/assets/uploads/midia/([a-z0-9_]+\.[a-z0-9]+)$#', $path, $m):
+            if (!Midia::servir($m[1])) {
+                $controller->erro404();
+            }
+            break;
 
         // ---- Painel oculto /settings-admin (sem links no site) ----
         case $path === '/settings-admin':

@@ -6,6 +6,7 @@
  * @var string $logo
  * @var array  $banners
  * @var array  $cats     map CATEGORIA => url atual
+ * @var array  $cats_salvas  só as trocadas pelo painel
  * @var array  $tops     map chave => ['rotulo'=>..., 'produtos'=>[...]]
  * @var array  $regras
  */
@@ -36,9 +37,9 @@ foreach ($tops as $chave => $info) {
 </header>
 
 <main class="max-w-5xl mx-auto px-4 py-8 space-y-10">
-    <?php if ($flash): ?>
-        <div id="flash" class="rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-sm px-4 py-3 flex items-center gap-2">
-            <span class="material-symbols-outlined text-base">check_circle</span> <?= e($flash) ?>
+    <?php if ($flash): $ehErro = str_starts_with($flash, 'ERRO'); ?>
+        <div id="flash" class="rounded-xl <?= $ehErro ? 'bg-red-500/15 border border-red-500/40 text-red-300' : 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-300' ?> text-sm px-4 py-3 flex items-center gap-2">
+            <span class="material-symbols-outlined text-base"><?= $ehErro ? 'error' : 'check_circle' ?></span> <?= e($flash) ?>
         </div>
     <?php endif; ?>
 
@@ -109,7 +110,7 @@ foreach ($tops as $chave => $info) {
     <!-- ============ 2) BANNERS ============ -->
     <section id="banners" class="bg-slate-800/50 border border-slate-700 rounded-2xl p-6">
         <h2 class="text-lg font-black text-white flex items-center gap-2 mb-1"><span class="material-symbols-outlined text-sky-400">view_carousel</span> Sequência de banners</h2>
-        <p class="text-xs text-slate-400 mb-1">Carrossel principal da home. Arraste para reordenar. Formato: <strong class="text-slate-300"><?= e($regras['banner']['rec']) ?></strong> — <strong>mínimo <?= (int)$regras['banner']['min_w'] ?>×<?= (int)$regras['banner']['min_h'] ?> px</strong> (imagens menores são recusadas para manter o site responsivo).</p>
+        <p class="text-xs text-slate-400 mb-1">Envie a arte pronta em <strong class="text-slate-300"><?= e($regras['banner']['rec']) ?></strong> (JPG, PNG ou WebP, até 6 MB) e informe o link. O banner inteiro fica clicável. Arraste para mudar a ordem.</p>
         <form method="post" action="/settings-admin/salvar" id="form-banners">
             <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
             <input type="hidden" name="secao" value="banners">
@@ -153,7 +154,7 @@ foreach ($tops as $chave => $info) {
     <?php foreach (['top_canetas' => 'Top Canetas', 'top_cadernos' => 'Top Cadernos, Agendas & Moleskine', 'top_garrafas' => 'Top Garrafas', 'top_mochilas' => 'Top Mochilas'] as $chave => $rotulo): ?>
         <section id="<?= e($chave) ?>" class="bg-slate-800/50 border border-slate-700 rounded-2xl p-6">
             <h2 class="text-lg font-black text-white flex items-center gap-2 mb-1"><span class="material-symbols-outlined text-sky-400">trophy</span> <?= e($rotulo) ?></h2>
-            <p class="text-xs text-slate-400 mb-4">Puxe um produto pelo SKU e <strong class="text-slate-300">arraste para ordenar</strong> (Top 1, Top 2...). Vazio = a home usa a ordenação automática.</p>
+            <p class="text-xs text-slate-400 mb-4">Puxe um produto pelo SKU e <strong class="text-slate-300">arraste para ordenar</strong> (Top 1, Top 2...). Lista vazia = a home volta para a seleção padrão.</p>
             <form method="post" action="/settings-admin/salvar" data-top-form="<?= e($chave) ?>">
                 <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                 <input type="hidden" name="secao" value="<?= e($chave) ?>">
@@ -175,15 +176,23 @@ foreach ($tops as $chave => $info) {
 <script>
 const CSRF = <?= $enc($csrf) ?>;
 let BANNERS  = <?= $enc($banners) ?>;
-let CATS     = <?= $enc((object) $cats) ?>;
+let CATS     = <?= $enc((object) $cats_salvas) ?>; // só as trocadas no painel; as automáticas seguem automáticas
 let TOPS     = <?= $enc((object) $topsJs) ?>;
 
 /* ---------- API ---------- */
 async function apiUpload(file, tipo) {
     const fd = new FormData();
     fd.append('arquivo', file); fd.append('tipo', tipo); fd.append('csrf', CSRF);
-    const r = await fetch('/settings-admin/upload', { method: 'POST', body: fd });
-    return r.json();
+    enviando++;
+    try {
+        const r = await fetch('/settings-admin/upload', { method: 'POST', body: fd });
+        const j = await r.json().catch(() => null);
+        return j || { ok: false, erro: 'O servidor recusou o arquivo (erro ' + r.status + '). Nada foi alterado.' };
+    } catch (e) {
+        return { ok: false, erro: 'A conexão caiu durante o envio. Tente de novo.' };
+    } finally {
+        enviando--;
+    }
 }
 async function apiSku(sku) {
     const r = await fetch('/settings-admin/sku?sku=' + encodeURIComponent(sku));
@@ -242,25 +251,14 @@ function wireItem(item, onDrop) {
 
 /* ---------- BANNERS ---------- */
 const bannersList = document.getElementById('banners-list');
-function midiaPreviewHtml(url, posX, posY) {
-    if (!url) return '<div class="text-[10px] text-slate-500">Sem mídia</div>';
-    const ext = url.split('.').pop().toLowerCase();
-    const px = posX ?? 50;
-    const py = posY ?? 50;
-    if (['mp4', 'webm', 'ogg'].includes(ext)) {
-        return '<video class="w-full h-full object-cover select-none pointer-events-none" style="object-position: ' + px + '% ' + py + '%;" src="' + esc(url) + '" autoplay muted loop playsinline></video>';
-    }
-    return '<img class="w-full h-full object-cover select-none pointer-events-none" style="object-position: ' + px + '% ' + py + '%;" src="' + esc(url) + '">';
-}
-function toggleCamposTexto(el, desabilitar) {
-    el.querySelectorAll('[data-f]').forEach(inp => {
-        inp.disabled = desabilitar;
-        if (desabilitar) {
-            inp.classList.add('opacity-40');
-        } else {
-            inp.classList.remove('opacity-40');
-        }
-    });
+let enviando = 0; // envios em andamento: salvar no meio perderia a imagem
+function midiaPreviewHtml(b) {
+    if (!b.imagem) return '<span class="text-[11px] text-slate-500">Sem imagem</span>';
+    if (b.perdida) return '<span class="text-[11px] text-red-300 px-2 text-center">Imagem perdida. Envie de novo.</span>';
+    const ext = b.imagem.split('?')[0].split('.').pop().toLowerCase();
+    return ['mp4', 'webm', 'ogg'].includes(ext)
+        ? '<video class="w-full h-full object-cover" src="' + esc(b.imagem) + '" autoplay muted loop playsinline></video>'
+        : '<img class="w-full h-full object-cover" src="' + esc(b.imagem) + '" alt="">';
 }
 function renderBanners() {
     bannersList.innerHTML = '';
@@ -270,135 +268,64 @@ function renderBanners() {
         el.dataset.idx = i;
         el.innerHTML =
             '<div class="flex sm:flex-col items-center gap-2">' +
-                '<span class="material-symbols-outlined text-slate-500" title="Arraste">drag_indicator</span>' +
+                '<span class="material-symbols-outlined text-slate-500" title="Arraste para mudar a ordem">drag_indicator</span>' +
                 '<span class="text-[10px] font-black text-sky-400">#' + (i + 1) + '</span>' +
             '</div>' +
-            '<div class="bn-preview-wrap w-full sm:w-48 h-24 rounded-lg bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center flex-shrink-0 relative select-none" style="cursor: move;" title="Arraste para enquadrar em qualquer direção">' +
-                midiaPreviewHtml(b.imagem, b.pos_x, b.pos_y) +
-                '<span class="bn-pos-badge absolute bottom-1.5 right-1.5 bg-slate-900/80 text-[8px] font-mono text-sky-400 px-1 py-0.5 rounded border border-slate-700 pointer-events-none select-none">X: ' + Math.round(b.pos_x ?? 50) + '% Y: ' + Math.round(b.pos_y ?? 50) + '%</span>' +
-            '</div>' +
-            '<div class="flex-grow grid grid-cols-1 sm:grid-cols-2 gap-2">' +
-                inputF('Etiqueta', 'tag', b.tag) +
-                inputF('Título', 'titulo', b.titulo) +
-                '<div class="sm:col-span-2">' + areaF('Subtítulo', 'subtitulo', b.subtitulo) + '</div>' +
-                inputF('Texto do botão', 'cta_texto', b.cta_texto) +
-                inputF('Link do botão', 'cta_link', b.cta_link) +
-                inputNumF('Duração (segundos)', 'duracao', b.duracao ?? 5) +
-                '<div class="sm:col-span-2 flex items-center gap-2 mt-1">' +
-                    '<input type="checkbox" id="bn-sem-texto-' + i + '" class="bn-sem-texto rounded border-slate-700 bg-slate-800 text-sky-500 focus:ring-sky-500/40" ' + (b.sem_texto ? 'checked' : '') + '>' +
-                    '<label for="bn-sem-texto-' + i + '" class="text-[10px] font-bold text-slate-400 select-none cursor-pointer">Sem textos ou link (exibe apenas a imagem/vídeo limpo)</label>' +
-                '</div>' +
-                '<div class="sm:col-span-2 flex items-center gap-3 mt-1">' +
-                    '<label class="cursor-pointer inline-flex items-center gap-1 text-[11px] bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg"><span class="material-symbols-outlined text-sm">upload</span> Inserir arquivo<input type="file" accept="image/*,video/*" class="hidden bn-file"></label>' +
-                    '<span class="bn-msg text-[10px] text-slate-400"></span>' +
+            '<div class="w-full sm:w-48 aspect-video rounded-lg bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center flex-shrink-0">' + midiaPreviewHtml(b) + '</div>' +
+            '<div class="flex-grow space-y-3">' +
+                '<label class="block"><span class="block text-[11px] font-bold text-slate-400 mb-1">Link ao clicar no banner</span>' +
+                    '<input class="bn-link w-full rounded-lg bg-slate-800 border border-slate-700 text-slate-100 text-xs px-2.5 py-1.5 outline-none focus:ring-1 focus:ring-sky-500/40" placeholder="/brindes/canetas" value="' + esc(b.cta_link) + '"></label>' +
+                '<div class="flex items-center gap-3">' +
+                    '<label class="cursor-pointer inline-flex items-center gap-1 text-[11px] bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg"><span class="material-symbols-outlined text-sm">upload</span> ' + (b.imagem ? 'Trocar imagem' : 'Enviar imagem') + '<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" class="hidden bn-file"></label>' +
                     '<button type="button" class="bn-del ml-auto text-red-300 hover:text-red-200 text-[11px] inline-flex items-center gap-1"><span class="material-symbols-outlined text-sm">delete</span> Remover</button>' +
                 '</div>' +
+                '<p class="bn-msg text-[11px] ' + (b.msg ? 'text-emerald-300' : 'text-slate-400') + '">' + esc(b.msg || '') + '</p>' +
             '</div>';
-        // bind fields
-        el.querySelectorAll('[data-f]').forEach(f => f.addEventListener('input', () => {
-            BANNERS[i][f.dataset.f] = f.dataset.f === 'duracao' ? (parseInt(f.value) || 5) : f.value;
-        }));
-        el.querySelector('.bn-del').addEventListener('click', () => { BANNERS.splice(i, 1); renderBanners(); });
-
-        const chk = el.querySelector('.bn-sem-texto');
-        chk.addEventListener('change', () => {
-            BANNERS[i].sem_texto = chk.checked;
-            toggleCamposTexto(el, chk.checked);
-        });
-        toggleCamposTexto(el, !!b.sem_texto);
-
-        // Funcionalidade de enquadramento arrastável bidirecional (drag X e Y)
-        const preview = el.querySelector('.bn-preview-wrap');
-        const media = preview.querySelector('img, video');
-        if (media) {
-            let isDragging = false;
-            let startX = 0;
-            let startY = 0;
-            let startPosX = b.pos_x ?? 50;
-            let startPosY = b.pos_y ?? 50;
-
-            const onStart = (clientX, clientY) => {
-                isDragging = true;
-                startX = clientX;
-                startY = clientY;
-                startPosX = BANNERS[i].pos_x ?? 50;
-                startPosY = BANNERS[i].pos_y ?? 50;
-            };
-
-            const onMove = (clientX, clientY) => {
-                if (!isDragging) return;
-                const deltaX = clientX - startX;
-                const deltaY = clientY - startY;
-                const rect = preview.getBoundingClientRect();
-                const width = rect.width || 192;
-                const height = rect.height || 96;
-
-                // Arraste horizontal
-                let novaPosX = startPosX - (deltaX / width) * 100;
-                novaPosX = Math.max(0, Math.min(100, novaPosX));
-                BANNERS[i].pos_x = novaPosX;
-
-                // Arraste vertical
-                let novaPosY = startPosY - (deltaY / height) * 100;
-                novaPosY = Math.max(0, Math.min(100, novaPosY));
-                BANNERS[i].pos_y = novaPosY;
-
-                media.style.objectPosition = novaPosX + '% ' + novaPosY + '%';
-
-                const badge = preview.querySelector('.bn-pos-badge');
-                if (badge) badge.textContent = 'X: ' + Math.round(novaPosX) + '% Y: ' + Math.round(novaPosY) + '%';
-            };
-
-            const onEnd = () => { isDragging = false; };
-
-            preview.addEventListener('mousedown', e => { onStart(e.clientX, e.clientY); e.preventDefault(); });
-            window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
-            window.addEventListener('mouseup', onEnd);
-
-            preview.addEventListener('touchstart', e => onStart(e.touches[0].clientX, e.touches[0].clientY));
-            preview.addEventListener('touchmove', e => { onMove(e.touches[0].clientX, e.touches[0].clientY); e.preventDefault(); }, { passive: false });
-            preview.addEventListener('touchend', onEnd);
-        }
-
+        el.querySelector('.bn-link').addEventListener('input', ev => { b.cta_link = ev.target.value; });
+        el.querySelector('.bn-del').addEventListener('click', () => { BANNERS.splice(BANNERS.indexOf(b), 1); renderBanners(); });
         el.querySelector('.bn-file').addEventListener('change', async function () {
             if (!this.files[0]) return;
-            const msg = el.querySelector('.bn-msg'); msg.textContent = 'Enviando...'; msg.className='bn-msg text-[10px] text-slate-400';
+            const msg = el.querySelector('.bn-msg');
+            msg.textContent = 'Enviando...'; msg.className = 'bn-msg text-[11px] text-slate-400';
             const res = await apiUpload(this.files[0], 'banner');
-            if (!res.ok) { msg.textContent = res.erro; msg.className='bn-msg text-[10px] text-red-300'; return; }
-            BANNERS[i].imagem = res.url;
-            BANNERS[i].pos_x = 50; // reseta
-            BANNERS[i].pos_y = 50; // reseta
+            if (!res.ok) { msg.textContent = res.erro; msg.className = 'bn-msg text-[11px] text-red-300'; this.value = ''; return; }
+            // guarda no próprio banner: se a ordem mudou durante o envio, não vai parar no errado
+            b.imagem = res.url; b.titulo = ''; b.perdida = false;
+            b.msg = 'Imagem enviada. Clique em "Salvar banners" para publicar.';
             renderBanners();
         });
         wireItem(el, syncBannersOrder);
         bannersList.appendChild(el);
     });
 }
-function inputF(label, key, val) {
-    return '<label class="block"><span class="block text-[9px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">' + label + '</span>' +
-        '<input data-f="' + key + '" value="' + esc(val) + '" class="w-full rounded-lg bg-slate-800 border border-slate-700 text-slate-100 text-xs px-2.5 py-1.5 outline-none focus:ring-1 focus:ring-sky-500/40"></label>';
-}
-function inputNumF(label, key, val) {
-    return '<label class="block"><span class="block text-[9px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">' + label + '</span>' +
-        '<input type="number" min="1" step="1" data-f="' + key + '" value="' + esc(val) + '" class="w-full rounded-lg bg-slate-800 border border-slate-700 text-slate-100 text-xs px-2.5 py-1.5 outline-none focus:ring-1 focus:ring-sky-500/40"></label>';
-}
-function areaF(label, key, val) {
-    return '<label class="block"><span class="block text-[9px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">' + label + '</span>' +
-        '<textarea data-f="' + key + '" rows="2" class="w-full rounded-lg bg-slate-800 border border-slate-700 text-slate-100 text-xs px-2.5 py-1.5 outline-none focus:ring-1 focus:ring-sky-500/40">' + esc(val) + '</textarea></label>';
-}
 function syncBannersOrder() {
-    const order = [...bannersList.querySelectorAll('.sortable-item')].map(el => BANNERS[+el.dataset.idx]);
-    BANNERS = order; renderBanners();
+    BANNERS = [...bannersList.querySelectorAll('.sortable-item')].map(el => BANNERS[+el.dataset.idx]);
+    renderBanners();
 }
 document.getElementById('add-banner').addEventListener('click', () => {
-    BANNERS.push({ imagem: '', tag: '', titulo: '', subtitulo: '', cta_texto: 'Ver produtos', cta_link: '/catalogo', duracao: 5 });
+    BANNERS.push({ imagem: '', titulo: '', cta_link: '' });
     renderBanners();
 });
 enableSort(bannersList, syncBannersOrder);
-document.getElementById('form-banners').addEventListener('submit', () => {
-    document.getElementById('banners-json').value = JSON.stringify(BANNERS);
+document.getElementById('form-banners').addEventListener('submit', ev => {
+    const vazio = BANNERS.findIndex(b => !b.imagem || b.perdida);
+    if (vazio >= 0) {
+        ev.preventDefault();
+        alert('O banner #' + (vazio + 1) + ' está sem imagem. Envie a imagem ou remova esse banner.');
+        return;
+    }
+    document.getElementById('banners-json').value = JSON.stringify(BANNERS.map(b => ({ imagem: b.imagem, titulo: b.titulo, cta_link: b.cta_link })));
 });
 renderBanners();
+
+/* Salvar com envio em andamento gravaria sem a imagem nova */
+document.addEventListener('submit', ev => {
+    if (enviando > 0) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        alert('Aguarde o envio da imagem terminar para salvar.');
+    }
+}, true);
 
 /* ---------- CATEGORIAS (serializa no submit) ---------- */
 document.querySelector('#categorias form').addEventListener('submit', () => {

@@ -18,6 +18,15 @@ final class Settings
     /** @var array<string,?string>|null cache por processo */
     private static ?array $cache = null;
 
+    /** O banco falhou ao carregar? Aí o que se lê é o padrão, não o que foi salvo. */
+    private static bool $falhou = false;
+
+    public static function falhou(): bool
+    {
+        self::load();
+        return self::$falhou;
+    }
+
     private static function pdo(): PDO
     {
         return Database::connection();
@@ -50,6 +59,7 @@ final class Settings
         } catch (Throwable $e) {
             // Banco indisponível: devolve vazio para o site usar os padrões.
             self::$cache = [];
+            self::$falhou = true;
         }
         return self::$cache;
     }
@@ -72,7 +82,8 @@ final class Settings
     public static function set(string $chave, mixed $valor): void
     {
         self::ensureTable();
-        $json = json_encode($valor, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        // sem o THROW, texto inválido virava false e gravava VAZIO por cima do que existia
+        $json = json_encode($valor, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         $stmt = self::pdo()->prepare(
             'INSERT INTO configuracoes (chave, valor) VALUES (:c, :v)
              ON DUPLICATE KEY UPDATE valor = VALUES(valor)'

@@ -29,15 +29,12 @@ $stmtMochilas = $pdo->query("SELECT sku_pai, slug, nome, preco_base, imagem_prin
 $topMochilas = $stmtMochilas->fetchAll();
 
 // Ranking MANUAL do painel admin tem prioridade (arrastar/soltar por SKU).
-// Se houver SKUs fixados, eles substituem a ordenação automática acima.
+// Sem ele, garrafas e mochilas usam a seleção de SiteContent::TOPS_PADRAO.
 $repoTops = ProductRepository::create();
 foreach (['top_canetas' => 'topCanetas', 'top_cadernos' => 'topCadernos', 'top_garrafas' => 'topGarrafas', 'top_mochilas' => 'topMochilas'] as $chaveCfg => $var) {
-    $skusManuais = SiteContent::topSkus($chaveCfg);
-    if ($skusManuais) {
-        $manual = $repoTops->porSkus($skusManuais, true);
-        if ($manual) {
-            $$var = $manual;
-        }
+    $escolhidos = SiteContent::topProdutos($chaveCfg, $repoTops);
+    if ($escolhidos) {
+        $$var = $escolhidos;
     }
 }
 
@@ -156,78 +153,31 @@ if ($categorias) {
 </section>
 <?php endif; ?>
 
-<!-- Automatic 5-Second Hero Slider (gerenciado pelo painel admin) -->
+<!-- Banners: arte pronta em 1920 × 1080, inteira e clicável (gerenciados no painel) -->
 <?php $banners = SiteContent::banners(); ?>
 <?php if ($banners): ?>
-<section class="w-full mb-16 select-none relative overflow-hidden bg-slate-950" id="hero-slider" style="margin-top: -1px;">
-    <div class="relative w-full rounded-none min-h-[500px] md:min-h-[540px] overflow-hidden">
+<section class="w-full mb-16 select-none" id="hero-slider" aria-label="Destaques">
+    <div class="relative w-full mx-auto aspect-video overflow-hidden" style="max-width: 1920px;">
         <?php foreach ($banners as $bi => $b):
-            $primeiro = $bi === 0;
-            $bImg     = (string) ($b['imagem'] ?? '');
-            $bTag     = (string) ($b['tag'] ?? '');
-            $bTitulo  = (string) ($b['titulo'] ?? '');
-            $bSub     = (string) ($b['subtitulo'] ?? '');
-            $bCtaTxt  = (string) ($b['cta_texto'] ?? 'Ver produtos');
-            $bCtaLink = (string) ($b['cta_link'] ?? Seo::urlHub());
-            $semTexto = !empty($b['sem_texto']);
-            
-            // Detecta se a URL da mídia é de um vídeo baseado na extensão
-            $isExtVideo = false;
-            if ($bImg !== '') {
-                $ext = strtolower(pathinfo(parse_url($bImg, PHP_URL_PATH) ?: '', PATHINFO_EXTENSION));
-                $isExtVideo = in_array($ext, ['mp4', 'webm', 'ogg'], true);
-            }
+            $classe = 'hero-slide absolute inset-0 block ' . ($bi === 0 ? 'opacity-100 z-10' : 'opacity-0 z-0') . ' transition-all duration-1000 ease-in-out';
+            $tag    = $b['link'] !== '' ? 'a' : 'div';
         ?>
-        <?php 
-            $posX = isset($b['pos_x']) ? (int) $b['pos_x'] : 50; 
-            $posY = isset($b['pos_y']) ? (int) $b['pos_y'] : 50; 
-            $duracao = isset($b['duracao']) ? (int) $b['duracao'] : 5;
-            if ($duracao <= 0) $duracao = 5;
-        ?>
-        <div class="hero-slide absolute inset-0 <?= $primeiro ? 'opacity-100 z-10' : 'opacity-0 z-0' ?> transition-all duration-1000 ease-in-out" data-duration="<?= $duracao * 1000 ?>">
-            <?php if ($bImg !== ''): ?>
-                <?php if ($isExtVideo): ?>
-                    <video class="absolute inset-0 w-full h-full object-cover" autoplay muted loop playsinline src="<?= e($bImg) ?>" style="object-position: <?= $posX ?>% <?= $posY ?>%;"></video>
-                <?php else: ?>
-                    <img class="absolute inset-0 w-full h-full object-cover" alt="<?= e($bTitulo ?: 'Banner Novare') ?>" src="<?= e($bImg) ?>" style="object-position: <?= $posX ?>% <?= $posY ?>%;"/>
-                <?php endif; ?>
+        <<?= $tag ?> class="<?= $classe ?>" data-duration="5000"<?= $bi > 0 ? ' inert' : '' ?><?php if ($tag === 'a'): ?> href="<?= e($b['link']) ?>"<?= $b['externo'] ? ' target="_blank" rel="noopener"' : '' ?><?= $b['video'] ? ' aria-label="' . e($b['alt']) . '"' : '' ?><?php endif; ?>>
+            <?php if ($b['video']): ?>
+                <video class="w-full h-full object-cover" autoplay muted loop playsinline src="<?= e($b['imagem']) ?>"></video>
+            <?php else: ?>
+                <img class="w-full h-full object-cover" src="<?= e($b['imagem']) ?>" alt="<?= e($b['alt']) ?>" width="1920" height="1080" decoding="async" <?= $bi === 0 ? 'fetchpriority="high"' : 'loading="lazy"' ?>>
             <?php endif; ?>
-            
-            <?php if (!$semTexto): ?>
-                <div class="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/50 to-transparent"></div>
-                <div class="absolute inset-0 flex items-center w-full">
-                    <div class="max-w-7xl mx-auto px-6 w-full flex justify-start">
-                        <div class="max-w-xl text-white py-12">
-                            <?php if ($bTag !== ''): ?>
-                                <span class="bg-primary/20 text-sky-400 text-[10px] font-black uppercase tracking-[0.2em] px-4 py-1.5 rounded-full border border-sky-400/30 mb-4 inline-block"><?= e($bTag) ?></span>
-                            <?php endif; ?>
-                            <p class="text-4xl md:text-5xl font-black leading-none tracking-tighter mb-4"><?= e($bTitulo) ?></p>
-                            <?php if ($bSub !== ''): ?>
-                                <p class="text-xs md:text-sm text-slate-300 mb-8 font-medium leading-relaxed max-w-md"><?= e($bSub) ?></p>
-                            <?php endif; ?>
-                            <div class="flex flex-wrap gap-4">
-                                <?php if ($bCtaTxt !== '' && $bCtaLink !== ''): ?>
-                                    <a href="<?= e(url($bCtaLink)) ?>" class="primary-gradient text-white px-8 py-3.5 rounded-full font-black uppercase tracking-wider text-[10px] hover:scale-105 active:scale-95 transition-all shadow-lg inline-block">
-                                        <?= e($bCtaTxt) ?>
-                                    </a>
-                                <?php endif; ?>
-                                <a id="whats-home-hero" href="<?= e(whatsappLink('Olá, tudo bem? Eu vim através do site e gostaria de fazer um orçamento.')) ?>" target="_blank" rel="noopener" class="bg-white/10 backdrop-blur-md border border-white/20 text-white hover:bg-white/20 px-8 py-3.5 rounded-full font-black uppercase tracking-wider text-[10px] hover:scale-105 active:scale-95 transition-all inline-block">
-                                    Falar com Equipe
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            <?php endif; ?>
-        </div>
+        </<?= $tag ?>>
         <?php endforeach; ?>
 
-        <!-- Slider Bullets Indicators -->
+        <?php if (count($banners) > 1): ?>
         <div class="absolute bottom-6 right-8 z-30 flex gap-2.5">
             <?php foreach ($banners as $bi => $b): ?>
-                <button class="slider-bullet w-3 h-3 rounded-full <?= $bi === 0 ? 'bg-white' : 'bg-white/40' ?> transition-all duration-300" data-slide="<?= (int) $bi ?>" aria-label="Ir para slide <?= (int) $bi + 1 ?>"></button>
+                <button type="button" class="slider-bullet w-3 h-3 rounded-full shadow-sm <?= $bi === 0 ? 'bg-white' : 'bg-white/40' ?> transition-all duration-300" data-slide="<?= (int) $bi ?>" aria-label="Ir para o banner <?= (int) $bi + 1 ?>"></button>
             <?php endforeach; ?>
         </div>
+        <?php endif; ?>
     </div>
 </section>
 <?php endif; ?>
@@ -936,6 +886,7 @@ document.addEventListener('DOMContentLoaded', function () {
         function showSlide(idx) {
             slides[current].classList.remove('opacity-100', 'z-10');
             slides[current].classList.add('opacity-0', 'z-0');
+            slides[current].inert = true;
             bullets[current].classList.remove('bg-white');
             bullets[current].classList.add('bg-white/40');
 
@@ -943,6 +894,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             slides[current].classList.remove('opacity-0', 'z-0');
             slides[current].classList.add('opacity-100', 'z-10');
+            slides[current].inert = false;
             bullets[current].classList.remove('bg-white/40');
             bullets[current].classList.add('bg-white');
         }

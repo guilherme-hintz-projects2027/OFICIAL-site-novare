@@ -148,68 +148,120 @@ final class SiteContent
         $chave = mb_strtoupper(trim($categoria), 'UTF-8');
         foreach ($map as $k => $v) {
             if (mb_strtoupper((string) $k, 'UTF-8') === $chave && is_string($v) && trim($v) !== '') {
-                return $v;
+                return Midia::url($v) ?: null; // imagem perdida: usa a automática
             }
         }
         return null;
     }
 
-    /** Banners do hero (sequência). Cada item: imagem, tag, titulo, subtitulo, cta_texto, cta_link. */
+    /**
+     * Banners do hero, prontos para a página: arte pronta em 1920 × 1080 e o link.
+     * Banner cuja imagem não existe mais fica de fora; se não sobrar nenhum, usa
+     * os padrão. O site nunca mostra banner quebrado ou vazio.
+     *
+     * @return array<int,array{imagem:string,link:string,alt:string,externo:bool,video:bool}>
+     */
     public static function banners(): array
     {
         $b = Settings::get('banners', null);
-        if (is_array($b) && $b) {
-            return $b;
+        return self::prepararBanners(is_array($b) ? $b : []) ?: self::prepararBanners(self::bannersPadrao());
+    }
+
+    /** O que o painel edita, inclusive banner com imagem perdida (para o aviso aparecer). */
+    public static function bannersPainel(): array
+    {
+        $b = Settings::get('banners', null);
+        $b = is_array($b) && $b ? $b : self::bannersPadrao();
+        return array_map(static fn ($x) => [
+            'imagem'   => (string) ($x['imagem'] ?? ''),
+            'titulo'   => (string) ($x['titulo'] ?? ''),
+            'cta_link' => (string) ($x['cta_link'] ?? ''),
+            'perdida'  => Midia::url($x['imagem'] ?? '') === '',
+        ], array_values(array_filter($b, 'is_array')));
+    }
+
+    private static function prepararBanners(array $lista): array
+    {
+        $r = [];
+        foreach ($lista as $b) {
+            $img = is_array($b) ? Midia::url($b['imagem'] ?? '') : '';
+            if ($img === '') {
+                continue;
+            }
+            $link  = self::linkBanner((string) ($b['cta_link'] ?? ''));
+            $alt   = trim((string) ($b['titulo'] ?? ''));
+            if ($alt === '' && preg_match('#^/brindes/([a-z0-9-]+)$#', $link, $m)) {
+                $alt = ucfirst(str_replace('-', ' ', $m[1])) . ' para personalizar';
+            }
+            $r[] = [
+                'imagem'  => $img,
+                'link'    => $link,
+                'alt'     => $alt ?: 'Brindes corporativos personalizados Novare Brindes',
+                'externo' => str_starts_with($link, 'http'),
+                'video'   => in_array(strtolower(pathinfo((string) parse_url($img, PHP_URL_PATH), PATHINFO_EXTENSION)), ['mp4', 'webm', 'ogg'], true),
+            ];
         }
-        return self::bannersPadrao();
+        return $r;
+    }
+
+    /** Aceita /caminho, o endereço completo do site ou um link externo. '' = banner sem link. */
+    public static function linkBanner(string $link): string
+    {
+        $link = trim($link);
+        if ($link === '') {
+            return '';
+        }
+        $link = (string) preg_replace('#^(https?://)?(www\.)?novarebrindes\.com\.br(?=/|$)#i', '', $link) ?: '/';
+        if (preg_match('#^www\.#i', $link)) {
+            $link = 'https://' . $link;
+        }
+        if (preg_match('#^https?://#i', $link)) {
+            return $link;
+        }
+        if (preg_match('#^[a-z][a-z0-9+.-]*:#i', $link)) {
+            return ''; // javascript:, data: etc.
+        }
+        return '/' . ltrim($link, '/');
     }
 
     public static function bannersPadrao(): array
     {
         return [
-            [
-                'imagem'    => '/assets/images/banner_mochilas.png',
-                'tag'       => 'Mochilas & Bolsas',
-                'titulo'    => 'Praticidade corporativa de alto padrão',
-                'subtitulo' => 'Mochilas executivas ergonômicas e malas de viagem personalizadas. O brinde ideal para acompanhar seu time em convenções, visitas e viagens de negócios.',
-                'cta_texto' => 'Ver Mochilas',
-                'cta_link'  => '/brindes/bolsas-e-mochilas',
-            ],
-            [
-                'imagem'    => '/assets/images/banner_canetas.png',
-                'tag'       => 'Escrita Refinada',
-                'titulo'    => 'A assinatura do sucesso da sua marca',
-                'subtitulo' => 'Canetas metálicas sofisticadas, lapiseiras e conjuntos executivos em estojos especiais. Brindes marcantes que transmitem precisão e profissionalismo.',
-                'cta_texto' => 'Ver Canetas',
-                'cta_link'  => '/brindes/canetas',
-            ],
-            [
-                'imagem'    => '/assets/images/banner_garrafas.png',
-                'tag'       => 'Hidratação & Estilo',
-                'titulo'    => 'Sua marca presente no dia a dia',
-                'subtitulo' => 'Squeezes de inox e garrafas térmicas com parede dupla a vácuo. Design moderno e eficiência térmica que promovem a saúde e a sustentabilidade no escritório.',
-                'cta_texto' => 'Ver Garrafas',
-                'cta_link'  => '/brindes/garrafas-e-squeezes',
-            ],
-            [
-                'imagem'    => '/assets/images/banner_onboarding.png',
-                'tag'       => 'Kits Corporativos',
-                'titulo'    => 'Acolhimento marcante desde o dia um',
-                'subtitulo' => 'Kits onboarding de boas-vindas completos com caixas personalizadas. Garanta que novos colaboradores e parceiros sintam-se especiais e motivados.',
-                'cta_texto' => 'Ver Kits Onboarding',
-                'cta_link'  => '/brindes/kits-e-conjuntos',
-            ],
-            [
-                'imagem'    => '/assets/images/banner_moleskine.png',
-                'tag'       => 'Moleskines & Agendas',
-                'titulo'    => 'Ideias e planejamentos registrados com elegância',
-                'subtitulo' => 'Cadernos estilo moleskine com capa de couro, pauta inteligente e fita marcadora. Presentes executivos que transmitem requinte e sofisticação.',
-                'cta_texto' => 'Ver Moleskines',
-                'cta_link'  => '/brindes/cadernos-e-moleskines',
-            ],
+            ['imagem' => '/assets/images/banner_mochilas.png',   'titulo' => 'Mochilas corporativas personalizadas',   'cta_link' => '/brindes/bolsas-e-mochilas'],
+            ['imagem' => '/assets/images/banner_canetas.png',    'titulo' => 'Canetas personalizadas para empresas',   'cta_link' => '/brindes/canetas'],
+            ['imagem' => '/assets/images/banner_garrafas.png',   'titulo' => 'Garrafas e squeezes personalizados',     'cta_link' => '/brindes/garrafas-e-squeezes'],
+            ['imagem' => '/assets/images/banner_onboarding.png', 'titulo' => 'Kits corporativos de boas-vindas',       'cta_link' => '/brindes/kits-e-conjuntos'],
+            ['imagem' => '/assets/images/banner_moleskine.png',  'titulo' => 'Cadernos e moleskines personalizados',   'cta_link' => '/brindes/cadernos-e-moleskines'],
         ];
     }
 
+    /**
+     * Rankings escolhidos a dedo (28/12/2026), usados enquanto o painel não tiver
+     * uma lista própria. A ordenação automática por id trazia kit de vinho em
+     * "Garrafas" e necessaire em "Mochilas". Os que passam de 10 são reservas:
+     * entram sozinhos quando algum da frente fica sem estoque.
+     */
+    private const TOPS_PADRAO = [
+        'top_garrafas' => [
+            '01115', '01116', 'P@12288', '04078',
+            '02087', '12487F', '19006', '13845', '17011F', '14794',
+            '9139AS', '18726I', '18846', '13820',
+        ],
+        'top_mochilas' => [
+            '14528', '01326', '15386', '14185', '01320', '01354', '01901B', '09761', '14290', '01325C',
+            '01318', '08218', '07002', '14865',
+        ],
+    ];
+
+    /** Produtos de um ranking: os do painel; sem eles, os escolhidos a dedo; senão [] (automático). */
+    public static function topProdutos(string $chave, ProductRepository $repo): array
+    {
+        $manual = self::topSkus($chave);
+        if ($manual && ($p = $repo->porSkus($manual, true))) {
+            return $p;
+        }
+        return array_slice($repo->porSkus(self::TOPS_PADRAO[$chave] ?? [], true), 0, 10);
+    }
     /** Lista ordenada de SKUs fixados manualmente para um bloco "Top" (ou vazio). */
     public static function topSkus(string $chave): array
     {
