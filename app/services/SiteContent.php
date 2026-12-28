@@ -20,6 +20,17 @@ final class SiteContent
     // <img> — se o logo configurado falhar, cai aqui em vez de num host externo.
     public const LOGO_PADRAO = '/assets/images/logo-novare.png';
 
+    /**
+     * Frases da tarja azul do topo, na ordem em que passam.
+     * Com 'whatsapp' => 'mensagem', a frase vira link que abre o WhatsApp com esse texto.
+     */
+    public const TARJA = [
+        ['texto' => 'Transforme sua marca com brindes que encantam. Atendimento especializado!'],
+        ['texto' => 'Desconto de 5% no Pix'],
+        ['texto' => 'Conheça nossa linha sob medida 3D'],
+        ['texto' => 'Sem espaço para mercadoria? Armazene conosco. Consulte'],
+    ];
+
     /** Logo do cabeçalho/rodapé. */
     public static function logo(): string
     {

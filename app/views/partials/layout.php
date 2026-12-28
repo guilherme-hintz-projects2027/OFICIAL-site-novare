@@ -125,9 +125,7 @@ $entidade = is_array($entidade) ? $entidade : [];
     height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <!-- End Google Tag Manager (noscript) -->
     <!-- Promotion Bar -->
-    <div class="bg-primary text-on-primary py-2 px-6 text-center text-xs font-semibold tracking-wide shadow-sm">
-        Transforme sua marca com brindes que encantam. Atendimento especializado!
-    </div>
+    <?php partial('tarja'); ?>
 
     <!-- Top Header -->
     <header class="bg-white px-6 py-4 border-b border-surface-container/50">

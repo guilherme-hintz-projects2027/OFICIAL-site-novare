@@ -12,6 +12,33 @@
         });
     }
 
+    /* ---------- Tarja do topo: frases em slide, 5 s cada ---------- */
+    const tarja = document.querySelector('[data-tarja]');
+    if (tarja && tarja.children.length > 1) {
+        const frases = Array.from(tarja.children);
+        let atual = 0;
+        let parada = false;
+        // quem passa o mouse ou chega pelo teclado consegue ler com calma
+        ['mouseenter', 'focusin'].forEach(function (ev) { tarja.addEventListener(ev, function () { parada = true; }); });
+        ['mouseleave', 'focusout'].forEach(function (ev) { tarja.addEventListener(ev, function () { parada = false; }); });
+        setInterval(function () {
+            if (parada || document.hidden) return;
+            const sai = frases[atual];
+            atual = (atual + 1) % frases.length;
+            const entra = frases[atual];
+            // volta para a direita sem animar (está invisível), para sempre entrar pelo mesmo lado
+            entra.style.transition = 'none';
+            entra.classList.remove('saiu');
+            void entra.offsetWidth;
+            entra.style.transition = '';
+            sai.classList.remove('ativa');
+            sai.classList.add('saiu');
+            sai.setAttribute('aria-hidden', 'true');
+            entra.classList.add('ativa');
+            entra.removeAttribute('aria-hidden');
+        }, 5000);
+    }
+
     /* ---------- Selects/inputs que enviam o form ao mudar ---------- */
     document.querySelectorAll('[data-autosubmit]').forEach(function (el) {
         el.addEventListener('change', function () {
