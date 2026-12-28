@@ -123,7 +123,7 @@ final class SitemapGenerator
                 $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
                 $st = $pdo->query(self::sqlProdutos('slug, sku_pai, conteudo_alterado_em, imagem_local') . ' ORDER BY id LIMIT ' . self::POR_ARQUIVO . " OFFSET {$offset}");
                 while ($r = $st->fetch()) {
-                    $img = trim((string) ($r['imagem_local'] ?? ''));
+                    $img = ImagemLocal::existente($r['imagem_local'] ?? null);
                     self::url(Seo::canonical(Seo::urlProduto($r)), $r['conteudo_alterado_em'], $img !== '' ? urlAbsoluta($img) : null);
                 }
                 $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, true);

@@ -3,8 +3,7 @@
  * Card de produto reutilizável (link REAL <a href> — o rastreio depende disso).
  * @var array $p produto (sku_pai, slug, nome, categoria, sustentavel, imagem_principal, imagem_local)
  */
-$img  = $p['imagem_local'] ?? '';
-$img  = $img !== '' && $img !== null ? $img : ($p['imagem_principal'] ?? '');
+$img  = ImagemLocal::url($p);
 $nome = Seo::nomeLegivel((string) $p['nome']);
 $pers = Seo::personalizado($nome, false);
 ?>
@@ -16,7 +15,7 @@ $pers = Seo::personalizado($nome, false);
             </span>
         <?php endif; ?>
         <?php if ($img !== ''): ?>
-            <img class="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-500" src="<?= e($img) ?>" alt="<?= e($nome) ?> <?= $pers ?> com logo" loading="lazy" decoding="async" width="240" height="240">
+            <img class="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-500" src="<?= e($img) ?>" alt="<?= e($nome) ?> <?= $pers ?> com logo" loading="lazy" decoding="async" width="240" height="240"<?= ImagemLocal::reserva($p, $img) ?>>
         <?php else: ?>
             <div class="text-xs text-slate-400 flex flex-col items-center gap-2">
                 <span class="material-symbols-outlined text-2xl">image_not_supported</span>

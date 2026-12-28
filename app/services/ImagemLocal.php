@@ -16,13 +16,42 @@ require_once __DIR__ . '/Estoque.php';
  *
  * Roda em lotes (botão no painel / migrate-web), porque são ~3.500 downloads
  * em hospedagem compartilhada. Os arquivos vão para public/assets/uploads/
- * produtos/, pasta que o deploy NÃO apaga. Se a XBZ trocar a imagem
+ * produtos/. O deploy PODE esvaziar essa pasta (28/12/2026: 241 fotos em 404),
+ * por isso as páginas usam url(), que volta para a foto da XBZ quando o arquivo
+ * não existe. Nunca imprima imagem_local direto. Se a XBZ trocar a imagem
  * (imagem_local_origem <> imagem_principal), o produto entra na fila de novo.
  */
 final class ImagemLocal
 {
     public const DIR_REL = '/assets/uploads/produtos';
     public const LARGURA = 800;
+
+    /** A foto convertida, só se o arquivo existir mesmo no servidor; senão ''. */
+    public static function existente(?string $local): string
+    {
+        $local = trim((string) $local);
+        if ($local === '') {
+            return '';
+        }
+        $arq = APP_ROOT_PATH() . '/public' . (string) parse_url($local, PHP_URL_PATH);
+        return is_file($arq) && (int) @filesize($arq) > 0 ? $local : '';
+    }
+
+    /** Foto do produto para exibir: a nossa se existir, senão a original da XBZ. */
+    public static function url(array $p): string
+    {
+        return self::existente($p['imagem_local'] ?? null) ?: trim((string) ($p['imagem_principal'] ?? ''));
+    }
+
+    /** Atributo onerror: se a foto falhar no navegador, troca pela da XBZ (uma vez só). */
+    public static function reserva(array $p, string $usada): string
+    {
+        $xbz = trim((string) ($p['imagem_principal'] ?? ''));
+        if ($xbz === '' || $xbz === $usada) {
+            return '';
+        }
+        return ' data-reserva="' . e($xbz) . '" onerror="this.onerror=null;this.src=this.dataset.reserva"';
+    }
 
     public static function disponivel(): bool
     {

@@ -20,7 +20,7 @@
  */
 $urlProduto = Seo::canonical($url_produto);
 $primeira   = $variacoes[0] ?? null;
-$imgInicial = $produto['imagem_local'] ?: ($primeira['imagens'][0] ?? ($produto['imagem_principal'] ?? ''));
+$imgInicial = ImagemLocal::existente($produto['imagem_local'] ?? null) ?: ($primeira['imagens'][0] ?? ($produto['imagem_principal'] ?? ''));
 $nome       = $nome_legivel;
 $pers       = Seo::personalizado($nome, false);
 $catNome    = $categoria_row['nome'] ?? ($produto['categoria'] ?? null);
@@ -75,7 +75,7 @@ $ehTop1 = ($top1Sku !== '' && $produto['sku_pai'] === $top1Sku);
                     </span>
                 <?php endif; ?>
                 <?php if ($imgInicial !== ''): ?>
-                    <img id="gallery-img" class="max-h-full max-w-full object-contain transition-all duration-300" src="<?= e($imgInicial) ?>" alt="<?= e($nome) ?><?= !empty($produto['material']) ? ' de ' . e(mb_strtolower($produto['material'], 'UTF-8')) : '' ?> <?= $pers ?> com logo" width="520" height="520" fetchpriority="high" decoding="async">
+                    <img id="gallery-img" class="max-h-full max-w-full object-contain transition-all duration-300" src="<?= e($imgInicial) ?>" alt="<?= e($nome) ?><?= !empty($produto['material']) ? ' de ' . e(mb_strtolower($produto['material'], 'UTF-8')) : '' ?> <?= $pers ?> com logo" width="520" height="520" fetchpriority="high" decoding="async"<?= ImagemLocal::reserva($produto, $imgInicial) ?>>
                 <?php else: ?>
                     <div class="text-slate-400 flex flex-col items-center gap-2">
                         <span class="material-symbols-outlined text-4xl">image_not_supported</span>

@@ -91,7 +91,7 @@ final class BlogImagem
     public static function urlProduto(array $p): string
     {
         $arq = self::arquivoProduto($p);
-        return self::existe($arq) ? self::endereco($arq) : (string) (($p['imagem_local'] ?? '') ?: ($p['imagem_principal'] ?? ''));
+        return self::existe($arq) ? self::endereco($arq) : ImagemLocal::url($p);
     }
 
     /** @return array{url:string,alt:string}|null capa montada com os produtos da matéria */
@@ -183,8 +183,9 @@ final class BlogImagem
         $h = '<div class="blog-lateral' . (count($fotos) === 1 ? ' blog-lateral-1' : '') . ($extra ? ' blog-lateral-extra' : '') . '">';
         foreach ($fotos as $p) {
             $min  = (int) ($p['quantidade_minima'] ?? 0) ?: (int) ProductMapper::quantidadeMinima($p['preco_base'] ?? null);
+            $foto = self::urlProduto($p);
             $h .= '<figure><a href="' . e(Seo::urlProduto($p)) . '">'
-                . '<img src="' . e(self::urlProduto($p)) . '" alt="' . e(self::alt($p)) . '" width="' . self::LADO . '" height="' . self::LADO . '" loading="lazy" decoding="async">'
+                . '<img src="' . e($foto) . '" alt="' . e(self::alt($p)) . '" width="' . self::LADO . '" height="' . self::LADO . '" loading="lazy" decoding="async"' . ImagemLocal::reserva($p, $foto) . '>'
                 . '<figcaption>' . e(self::inicialMaiuscula(self::nomePorExtenso((string) $p['nome']))) . ($min ? '<span>a partir de ' . $min . ' un.</span>' : '') . '</figcaption>'
                 . '</a></figure>';
         }

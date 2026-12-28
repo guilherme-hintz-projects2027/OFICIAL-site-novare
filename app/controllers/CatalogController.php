@@ -186,7 +186,7 @@ final class CatalogController
             'indexavel'   => $indexavelBase && $pag['indexavel'] && !$temFiltroLivre,
             'breadcrumbs' => $bc,
             'faq'         => $faq,
-            'og_image'    => $resultado['itens'][0]['imagem_local'] ?? ($resultado['itens'][0]['imagem_principal'] ?? null),
+            'og_image'    => $resultado['itens'] ? (ImagemLocal::url($resultado['itens'][0]) ?: null) : null,
             'schemas'     => $resultado['itens'] ? [Seo::schemaItemList($resultado['itens'], $h1)] : [],
         ];
 
@@ -278,8 +278,10 @@ final class CatalogController
         }
         // foto já convertida para o nosso domínio vem primeiro: é ela que o
         // schema Product, o og:image e o Google Imagens devem associar ao site
-        if (!empty($p['imagem_local'])) {
-            array_unshift($imagens, (string) $p['imagem_local']);
+        // (só se o arquivo existir: senão fica a foto da XBZ)
+        $local = ImagemLocal::existente($p['imagem_local'] ?? null);
+        if ($local !== '') {
+            array_unshift($imagens, $local);
         }
         $imagens = array_values(array_unique($imagens));
 
@@ -309,7 +311,7 @@ final class CatalogController
             'canonical'   => Seo::canonical($urlProduto),
             'indexavel'   => Seo::produtoIndexavel($p),
             'og_type'     => 'product',
-            'og_image'    => $p['imagem_local'] ?: ($imagens[0] ?? null),
+            'og_image'    => $local ?: ($imagens[0] ?? null),
             'breadcrumbs' => $bc,
             'faq'         => $faq,
             'schemas'     => [Seo::schemaProduct($p, $imagens, $cat['nome'] ?? null, $op)],
@@ -358,7 +360,7 @@ final class CatalogController
             'indexavel'   => (bool) $oc['seo_indexavel'] && count($produtos) >= 4,
             'breadcrumbs' => $bc,
             'faq'         => $faq,
-            'og_image'    => $produtos[0]['imagem_local'] ?? ($produtos[0]['imagem_principal'] ?? null),
+            'og_image'    => $produtos ? (ImagemLocal::url($produtos[0]) ?: null) : null,
             'schemas'     => $produtos ? [Seo::schemaItemList($produtos, $oc['h1'])] : [],
         ];
         view('ocasiao', [

@@ -131,7 +131,7 @@ $taxa = $stats && $stats['avaliados'] ? round($stats['indexaveis'] / $stats['ava
             <p class="text-xs text-red-300">Produto não encontrado.</p>
         <?php elseif ($produto): ?>
             <div class="flex items-start gap-4 mb-4">
-                <?php if (!empty($produto['imagem_principal'])): ?><img src="<?= e($produto['imagem_local'] ?: $produto['imagem_principal']) ?>" class="w-20 h-20 object-contain bg-white rounded-lg" alt=""><?php endif; ?>
+                <?php if (!empty($produto['imagem_principal'])): ?><img src="<?= e(ImagemLocal::url($produto)) ?>" class="w-20 h-20 object-contain bg-white rounded-lg" alt=""><?php endif; ?>
                 <div class="text-xs text-slate-300">
                     <div class="text-base font-black text-white"><?= e(Seo::nomeLegivel($produto['nome'])) ?></div>
                     <div>SKU <?= e($produto['sku_pai']) ?> · <?= e($produto['categoria'] ?? '') ?> · <?= e($produto['material'] ?? '—') ?> · mín. <?= (int) $produto['quantidade_minima'] ?> un. · <?= (int) $produto['imagens'] ?> imagens</div>

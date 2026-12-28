@@ -201,7 +201,7 @@ final class BlogController
             $produtos = $skus ? ProductRepository::create()->porSkus(array_slice($skus, 0, 3)) : [];
         }
         $p = $produtos[0] ?? null;
-        return $p ? (($p['imagem_local'] ?? '') ?: ($p['imagem_principal'] ?? null)) : null;
+        return $p ? (ImagemLocal::url($p) ?: null) : null;
     }
 
     /** O alt do painel descreve a capa do painel. Na capa montada, o alt é a lista do que aparece nela. */
