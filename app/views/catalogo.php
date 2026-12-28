@@ -78,7 +78,7 @@ $rotuloCat = trim((string) ($categoria_atual['rotulo_seo'] ?? '')) ?: ($catNome 
             <p class="text-sm text-secondary mt-2">
                 <strong><?= number_format((int) $resultado['total'], 0, ',', '.') ?></strong> modelos disponíveis
                 <?php if ($catNome): ?> em <?= e(mb_strtolower($catNome, 'UTF-8')) ?><?php endif; ?>,
-                com quantidade mínima a partir de 20 unidades e personalização com a logo da sua empresa.
+                com pedido mínimo informado em cada produto e personalização com a logo da sua empresa.
             </p>
             <?php if (!empty($intro_seo)): ?>
                 <!-- INTRO PRÓPRIA: dado real e texto próprio é o que diferencia do catálogo herdado -->

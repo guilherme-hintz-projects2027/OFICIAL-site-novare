@@ -267,7 +267,7 @@ $entidade = is_array($entidade) ? $entidade : [];
                 <div class="text-[10px] text-slate-500 uppercase tracking-widest text-center md:text-left leading-relaxed">
                     © <?= date('Y') ?> Novare Brindes. Todos os direitos reservados. Catálogo consultivo sem vendas online diretas.
                     <?php if (!empty($entidade['razao_social']) || !empty($entidade['cnpj'])): ?>
-                    <br><?= e($entidade['razao_social'] ?? '') ?><?= !empty($entidade['cnpj']) ? ' · CNPJ ' . e($entidade['cnpj']) : '' ?>
+                    <br><?= e(implode(' · ', array_filter([$entidade['razao_social'] ?? '', !empty($entidade['cnpj']) ? 'CNPJ ' . $entidade['cnpj'] : '']))) ?>
                     <?php endif; ?>
                     <?php if (!empty($entidade['endereco']) || !empty($entidade['cidade'])): ?>
                     <br><?= e(trim(($entidade['endereco'] ?? '') . ' ' . ($entidade['cidade'] ?? '') . ($entidade['uf'] ?? '' ? ' - ' . $entidade['uf'] : '') . (!empty($entidade['cep']) ? ' · CEP ' . $entidade['cep'] : ''))) ?>
