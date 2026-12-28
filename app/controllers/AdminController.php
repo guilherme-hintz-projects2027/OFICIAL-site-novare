@@ -94,6 +94,9 @@ final class AdminController
             'flash'      => $this->consumirFlash(),
             'logo'       => SiteContent::logo(),
             'banners'    => SiteContent::bannersPainel(),
+            'colecoes'   => array_values(array_map(static fn (array $c) => [
+                'id' => $c['id'], 'rotulo' => Colecoes::numero($c['id']) . ' · ' . $c['nome'] . ($c['oculta'] ? ' (oculta)' : ''),
+            ], Colecoes::resumo() ?? [])),
             'cats_salvas' => array_filter((array) Settings::get('categorias_imagens', []), 'is_string'),
             'cats'       => $cats,
             'tops'       => $tops,
@@ -588,21 +591,35 @@ final class AdminController
         if (!is_array($lista)) {
             return 'ERRO: os banners chegaram incompletos e NÃO foram salvos. Os atuais continuam no ar. Tente de novo.';
         }
+        $colecoes = Colecoes::resumo();
+        if ($colecoes === null) {
+            return 'ERRO: o banco de dados não respondeu. Nada foi salvo. Tente de novo.';
+        }
         $novo = [];
         foreach (array_values($lista) as $i => $b) {
             $img = $this->imagemConfirmada(is_array($b) ? ($b['imagem'] ?? '') : '', 'banner');
             if ($img === '') {
-                return 'ERRO: o banner #' . ($i + 1) . ' está sem imagem. Nada foi salvo; envie a imagem ou remova esse banner.';
+                return 'ERRO: o banner #' . ($i + 1) . ' está sem imagem. Nada foi salvo; envie a imagem ou exclua esse banner.';
             }
-            $link = trim((string) ($b['cta_link'] ?? ''));
+            $oculto  = !empty($b['oculto']);
+            $colecao = max(0, (int) ($b['colecao'] ?? 0));
+            if ($colecao > 0 && !$oculto && !isset($colecoes[$colecao])) {
+                return 'ERRO: a coleção do banner #' . ($i + 1) . ' não existe mais. Nada foi salvo; escolha outra coleção, oculte ou exclua esse banner.';
+            }
+            $link = $colecao > 0 ? '' : trim((string) ($b['cta_link'] ?? ''));
             $ok   = SiteContent::linkBanner($link);
             if ($link !== '' && $ok === '') {
                 return 'ERRO: o link do banner #' . ($i + 1) . ' não é válido. Nada foi salvo.';
             }
-            $novo[] = ['imagem' => $img, 'titulo' => mb_substr(trim((string) ($b['titulo'] ?? '')), 0, 150), 'cta_link' => $ok];
+            $novo[] = ['imagem' => $img, 'titulo' => mb_substr(trim((string) ($b['titulo'] ?? '')), 0, 150), 'cta_link' => $ok, 'colecao' => $colecao, 'oculto' => $oculto];
         }
         Settings::set('banners', $novo);
-        return $novo ? 'Banners atualizados.' : 'Lista vazia: a home voltou a mostrar os banners padrão.';
+        $fora = count(array_filter($novo, static fn (array $b) => $b['oculto']));
+        return match (true) {
+            count($novo) === $fora => 'Banners salvos. Nenhum está visível: a home ficou sem a faixa de banners.',
+            $fora > 0             => 'Banners atualizados. ' . $fora . ' oculto(s).',
+            default               => 'Banners atualizados.',
+        };
     }
 
     private function salvarCategorias(mixed $map): string

@@ -11,6 +11,7 @@ require_once __DIR__ . '/IndexNow.php';
 require_once __DIR__ . '/ImagemLocal.php';
 require_once __DIR__ . '/BlogImagem.php';
 require_once __DIR__ . '/ConteudoImport.php';
+require_once __DIR__ . '/Colecoes.php';
 
 /**
  * Rotina de SEO que roda sozinha, sem cron e sem clique.
@@ -20,7 +21,8 @@ require_once __DIR__ . '/ConteudoImport.php';
  *
  *   sempre      importa /conteudo (quando mudou), avisa o IndexNow das matérias
  *               que acabaram de entrar no ar, gera as imagens das matérias
- *               novas ou editadas e converte 8 fotos do catálogo
+ *               novas ou editadas, converte 8 fotos do catálogo e traz da XBZ os
+ *               produtos das coleções que ainda não estão no site
  *   semanal     preenche o pedido mínimo que falta, reavalia o portão, envia ao
  *               IndexNow o que mudou, tenta de novo as fotos com erro e monta
  *               a lista de alertas que aparece no topo do painel
@@ -160,6 +162,13 @@ final class SeoRotina
                 }
                 // sem limpar o cache do site: a foto nova aparece quando o cache da página vencer (1h)
                 return ImagemLocal::processar($pdo, $fotos, 20, false) + ['em' => date('Y-m-d H:i:s')];
+            });
+
+            // por último e com o estado já salvo: a lista da XBZ é grande e pode demorar
+            Settings::set('seo_rotina', $e);
+            self::passo($e, 'colecoes', static function (): ?array {
+                $r = Colecoes::importar();
+                return $r === null ? null : array_intersect_key($r, ['ok' => 1, 'em' => 1, 'novos' => 1, 'atualizados' => 1]);
             });
 
             $e['ultima'] = date('Y-m-d H:i:s');

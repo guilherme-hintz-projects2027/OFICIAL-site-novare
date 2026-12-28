@@ -9,6 +9,7 @@ require_once __DIR__ . '/Cache.php';
 require_once __DIR__ . '/Seo.php';
 require_once __DIR__ . '/SeoGate.php';
 require_once __DIR__ . '/IndexNow.php';
+require_once __DIR__ . '/Estoque.php';
 
 /**
  * Núcleo da sincronização do catálogo XBZ -> banco.
@@ -104,11 +105,143 @@ final class CatalogSync
         unset($itens);
         $log('Pais distintos: ' . count($grupos));
 
+        $syncStamp = date('Y-m-d H:i:s');
+        $c = [];
+        try {
+            [$c, $sufixosDesconhecidos] = $this->gravarGrupos($grupos, $syncStamp);
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $log('[ERRO] Falha durante o upsert (rollback aplicado): ' . $e->getMessage());
+            $this->fecharRun($runId, 'erro', $c, 'Falha no upsert: ' . $e->getMessage());
+            return $this->resultado($runId, 'erro', 'Falha ao gravar no banco (rollback aplicado): ' . $e->getMessage(), $c);
+        }
+
+        // -----------------------------------------------------------
+        // 5. Inativa o que não veio nesta sync (nunca apaga)
+        // -----------------------------------------------------------
+        $stmtInaP = $pdo->prepare('UPDATE produtos SET ativo = 0 WHERE ativo = 1 AND (synced_at IS NULL OR synced_at < :sy)');
+        $stmtInaP->execute([':sy' => $syncStamp]);
+        $paisInativados = $stmtInaP->rowCount();
+
+        $stmtInaV = $pdo->prepare('UPDATE variacoes SET ativo = 0 WHERE ativo = 1 AND (synced_at IS NULL OR synced_at < :sy)');
+        $stmtInaV->execute([':sy' => $syncStamp]);
+        $varInativadas = $stmtInaV->rowCount();
+
+        // -----------------------------------------------------------
+        // 6. Invalida o cache do catálogo
+        // -----------------------------------------------------------
+        $removidos = count(glob(APP_ROOT_PATH() . '/storage/cache/*.json') ?: []);
+        Cache::flush();
+        Seo::limparCacheCategorias();
+
+        // -----------------------------------------------------------
+        // 7. SEO: reavalia o portão de qualidade e avisa o IndexNow só do que mudou
+        // -----------------------------------------------------------
+        try {
+            $gate = SeoGate::reavaliarCatalogo($pdo);
+            $log(sprintf('Portão de qualidade: %d/%d indexáveis (%s)', $gate['indexaveis'], $gate['avaliados'],
+                Seo::portaoAtivo() ? 'ATIVO' : 'só relatório'));
+        } catch (Throwable $e) {
+            $log('[AVISO] Portão de qualidade não rodou: ' . $e->getMessage());
+        }
+        try {
+            $idx = IndexNow::enviarAlteracoes($pdo, $syncStamp);
+            $log('IndexNow: ' . json_encode($idx, JSON_UNESCAPED_UNICODE));
+        } catch (Throwable $e) {
+            $log('[AVISO] IndexNow não enviado: ' . $e->getMessage());
+        }
+        $c['sufixos_desconhecidos'] = count($sufixosDesconhecidos);
+        $resumo = sprintf(
+            'Pais: +%d/~%d | Variações: +%d/~%d | Inativados: %d pais, %d var | Cores novas p/ revisão: %d | Cache limpo: %d',
+            $c['pais_ins'], $c['pais_upd'], $c['var_ins'], $c['var_upd'],
+            $paisInativados, $varInativadas, $c['sufixos_desconhecidos'], $removidos
+        );
+        $log($resumo);
+        $this->fecharRun($runId, 'sucesso', $c, $resumo);
+        $log("== Sync XBZ concluída (run #{$runId}) ==");
+
+        $c['pais_inativados'] = $paisInativados;
+        $c['var_inativadas']  = $varInativadas;
+        return $this->resultado($runId, 'sucesso', $resumo, $c);
+    }
+
+    /**
+     * Importa SÓ os SKUs pedidos (coleções do painel). Nada além deles muda:
+     * não inativa o que ficou de fora e não conta como sincronização completa.
+     *
+     * @param array<int,array<string,mixed>> $itens lista bruta da XBZ
+     * @param string[] $skus
+     * @return array{novos:int,atualizados:int,sem_estoque:int,nao_encontrados:string[]}
+     */
+    public function importarSkus(array $itens, array $skus): array
+    {
+        if (!$itens) {
+            throw new RuntimeException('Lista vazia da XBZ.');
+        }
+        $alvo = [];
+        foreach ($skus as $s) {
+            $alvo[mb_strtoupper((string) $s, 'UTF-8')] = (string) $s;
+        }
+        $grupos = [];
+        foreach ($itens as $it) {
+            $pai = trim((string) ($it['CodigoAmigavel'] ?? ''));
+            if ($pai !== '' && isset($alvo[mb_strtoupper($pai, 'UTF-8')])) {
+                $grupos[$pai][] = $it;
+            }
+        }
+        $achados = [];
+        foreach ($grupos as $pai => $_) {
+            $achados[mb_strtoupper((string) $pai, 'UTF-8')] = true;
+        }
+        $r = ['novos' => 0, 'atualizados' => 0, 'sem_estoque' => 0, 'nao_encontrados' => array_values(array_map('strval', array_diff_key($alvo, $achados)))];
+        if (!$grupos) {
+            return $r;
+        }
+
+        $stamp = date('Y-m-d H:i:s');
+        [$c] = $this->gravarGrupos($grupos, $stamp);
+        $r['novos'] = $c['pais_ins'];
+        $r['atualizados'] = $c['pais_upd'];
+
+        // nesses produtos (e só neles): cor que a XBZ tirou sai, e vale a mesma regra de esgotado do painel
+        $paisSku = array_map('strval', array_keys($grupos));
+        $em = ' IN (' . implode(',', array_fill(0, count($paisSku), '?')) . ')';
+        $this->pdo->prepare("UPDATE variacoes v JOIN produtos p ON p.id = v.produto_id SET v.ativo = 0
+                             WHERE p.sku_pai{$em} AND v.ativo = 1 AND (v.synced_at IS NULL OR v.synced_at < ?)")->execute([...$paisSku, $stamp]);
+        if (Estoque::pronto()) {
+            $this->pdo->prepare("UPDATE variacoes v JOIN produtos p ON p.id = v.produto_id
+                                 SET v.esgotado = (v.estoque < GREATEST(1, COALESCE(p.quantidade_minima, 1))),
+                                     v.esgotado_desde = IF(v.estoque < GREATEST(1, COALESCE(p.quantidade_minima, 1)), COALESCE(v.esgotado_desde, ?), NULL)
+                                 WHERE p.sku_pai{$em} AND v.ativo = 1")->execute([$stamp, ...$paisSku]);
+            $this->pdo->prepare("UPDATE produtos p
+                                 LEFT JOIN (SELECT produto_id, SUM(estoque) AS total, SUM(esgotado = 0) AS livres FROM variacoes WHERE ativo = 1 GROUP BY produto_id) v ON v.produto_id = p.id
+                                 SET p.esgotado = (COALESCE(v.livres, 0) = 0), p.estoque_total = v.total, p.estoque_conferido_em = ?,
+                                     p.esgotado_desde = IF(COALESCE(v.livres, 0) = 0, COALESCE(p.esgotado_desde, ?), NULL)
+                                 WHERE p.sku_pai{$em}")->execute([$stamp, $stamp, ...$paisSku]);
+            $st = $this->pdo->prepare("SELECT COUNT(*) FROM produtos WHERE esgotado = 1 AND sku_pai{$em}");
+            $st->execute($paisSku);
+            $r['sem_estoque'] = (int) $st->fetchColumn();
+        }
+        Cache::flush();
+        Seo::limparCacheCategorias();
+        return $r;
+    }
+
+    /**
+     * Upsert transacional de produtos, cores e fotos. Em erro, desfaz tudo e
+     * repassa a exceção.
+     *
+     * @param array<string|int,array<int,array<string,mixed>>> $grupos
+     * @return array{0:array<string,int>,1:array<string,bool>} contadores e cores sem hex conhecido
+     */
+    private function gravarGrupos(array $grupos, string $syncStamp): array
+    {
+        $pdo = $this->pdo;
         // -----------------------------------------------------------
         // Statements reaproveitados
         // -----------------------------------------------------------
-        $syncStamp = date('Y-m-d H:i:s');
-
         $upProduto = $pdo->prepare(
             'INSERT INTO produtos
                 (sku_pai, slug, nome, descricao, categoria, material, preco_base, quantidade_minima, sustentavel,
@@ -264,58 +397,9 @@ final class CatalogSync
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            $log('[ERRO] Falha durante o upsert (rollback aplicado): ' . $e->getMessage());
-            $this->fecharRun($runId, 'erro', $c, 'Falha no upsert: ' . $e->getMessage());
-            return $this->resultado($runId, 'erro', 'Falha ao gravar no banco (rollback aplicado): ' . $e->getMessage(), $c);
+            throw $e;
         }
-
-        // -----------------------------------------------------------
-        // 5. Inativa o que não veio nesta sync (nunca apaga)
-        // -----------------------------------------------------------
-        $stmtInaP = $pdo->prepare('UPDATE produtos SET ativo = 0 WHERE ativo = 1 AND (synced_at IS NULL OR synced_at < :sy)');
-        $stmtInaP->execute([':sy' => $syncStamp]);
-        $paisInativados = $stmtInaP->rowCount();
-
-        $stmtInaV = $pdo->prepare('UPDATE variacoes SET ativo = 0 WHERE ativo = 1 AND (synced_at IS NULL OR synced_at < :sy)');
-        $stmtInaV->execute([':sy' => $syncStamp]);
-        $varInativadas = $stmtInaV->rowCount();
-
-        // -----------------------------------------------------------
-        // 6. Invalida o cache do catálogo
-        // -----------------------------------------------------------
-        $removidos = count(glob(APP_ROOT_PATH() . '/storage/cache/*.json') ?: []);
-        Cache::flush();
-        Seo::limparCacheCategorias();
-
-        // -----------------------------------------------------------
-        // 7. SEO: reavalia o portão de qualidade e avisa o IndexNow só do que mudou
-        // -----------------------------------------------------------
-        try {
-            $gate = SeoGate::reavaliarCatalogo($pdo);
-            $log(sprintf('Portão de qualidade: %d/%d indexáveis (%s)', $gate['indexaveis'], $gate['avaliados'],
-                Seo::portaoAtivo() ? 'ATIVO' : 'só relatório'));
-        } catch (Throwable $e) {
-            $log('[AVISO] Portão de qualidade não rodou: ' . $e->getMessage());
-        }
-        try {
-            $idx = IndexNow::enviarAlteracoes($pdo, $syncStamp);
-            $log('IndexNow: ' . json_encode($idx, JSON_UNESCAPED_UNICODE));
-        } catch (Throwable $e) {
-            $log('[AVISO] IndexNow não enviado: ' . $e->getMessage());
-        }
-        $c['sufixos_desconhecidos'] = count($sufixosDesconhecidos);
-        $resumo = sprintf(
-            'Pais: +%d/~%d | Variações: +%d/~%d | Inativados: %d pais, %d var | Cores novas p/ revisão: %d | Cache limpo: %d',
-            $c['pais_ins'], $c['pais_upd'], $c['var_ins'], $c['var_upd'],
-            $paisInativados, $varInativadas, $c['sufixos_desconhecidos'], $removidos
-        );
-        $log($resumo);
-        $this->fecharRun($runId, 'sucesso', $c, $resumo);
-        $log("== Sync XBZ concluída (run #{$runId}) ==");
-
-        $c['pais_inativados'] = $paisInativados;
-        $c['var_inativadas']  = $varInativadas;
-        return $this->resultado($runId, 'sucesso', $resumo, $c);
+        return [$c, $sufixosDesconhecidos];
     }
 
     /** @param array<string,int> $c */

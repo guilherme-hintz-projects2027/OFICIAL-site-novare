@@ -11,6 +11,7 @@ declare(strict_types=1);
  *   /brindes/{categoria}                categoria
  *   /brindes/{categoria}/material/{m}   faceta (promovida = indexável; livre = noindex)
  *   /brindes/produto/{slug}             produto
+ *   /colecao/{numero}-{nome}            coleção de um banner (só o número também abre)
  *   /{ocasiao}                          landing de ocasião (tabela seo_ocasioes)
  *   /blog, /blog/{slug}                 blog (tabela blog_posts)
  *   /produto/{sku}, /catalogo           LEGADO -> 301
@@ -59,6 +60,8 @@ if (!$ehLocal && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
 SeoMigration::garantir();
 // Colunas e tabelas de estoque (aditivo; filtros só ligam depois que existirem).
 Estoque::garantir();
+// Coleções dos banners (aditivo; grava as 11 primeiras uma única vez).
+Colecoes::garantir();
 
 $controller = new CatalogController();
 
@@ -117,6 +120,10 @@ try {
             (new AdminEstoqueController())->relatorio();
             break;
 
+        case $path === '/settings-admin/selecoes':
+            (new AdminColecoesController())->pagina();
+            break;
+
         // ---- Site ----
         case $path === '/' || $path === '':
             $controller->home();
@@ -136,6 +143,10 @@ try {
 
         case (bool) preg_match('#^/brindes/([a-z0-9-]+)$#', $path, $m):
             $controller->categoria($m[1]);
+            break;
+
+        case (bool) preg_match('#^/colecao/(\d{1,6})(?:-[^/]*)?$#', $path, $m):
+            $controller->colecao((int) $m[1]);
             break;
 
         // ---- Blog ----

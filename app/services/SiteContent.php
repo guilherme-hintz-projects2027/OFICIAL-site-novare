@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/Settings.php';
+require_once __DIR__ . '/Colecoes.php';
 
 /**
  * Conteúdo editável do site com PADRÕES embutidos.
@@ -155,29 +156,51 @@ final class SiteContent
     }
 
     /**
-     * Banners do hero, prontos para a página: arte pronta em 1920 × 1080 e o link.
-     * Banner cuja imagem não existe mais fica de fora; se não sobrar nenhum, usa
-     * os padrão. O site nunca mostra banner quebrado ou vazio.
+     * Banners do hero, prontos para a página: arte pronta em 1920 × 1080 e o destino.
+     * Ficam de fora o banner oculto, o de coleção fora do ar e o que perdeu a
+     * imagem. O site nunca mostra banner quebrado ou que leva a uma página vazia.
      *
-     * @return array<int,array{imagem:string,link:string,alt:string,externo:bool,video:bool}>
+     * @return array<int,array{imagem:string,link:string,alt:string,externo:bool,video:bool}> [] = home sem banner
      */
     public static function banners(): array
     {
         $b = Settings::get('banners', null);
-        return self::prepararBanners(is_array($b) ? $b : []) ?: self::prepararBanners(self::bannersPadrao());
+        if (is_array($b)) {
+            $b = array_filter($b, static fn ($x) => is_array($x) && empty($x['oculto']));
+            if (!$b) {
+                return []; // todos ocultos ou excluídos no painel
+            }
+            if ($r = self::prepararBanners($b)) {
+                return $r;
+            }
+        }
+        return self::prepararBanners(self::bannersPadrao());
     }
 
-    /** O que o painel edita, inclusive banner com imagem perdida (para o aviso aparecer). */
+    /** O que o painel edita, com o motivo de cada banner que não está aparecendo. */
     public static function bannersPainel(): array
     {
         $b = Settings::get('banners', null);
-        $b = is_array($b) && $b ? $b : self::bannersPadrao();
-        return array_map(static fn ($x) => [
-            'imagem'   => (string) ($x['imagem'] ?? ''),
-            'titulo'   => (string) ($x['titulo'] ?? ''),
-            'cta_link' => (string) ($x['cta_link'] ?? ''),
-            'perdida'  => Midia::url($x['imagem'] ?? '') === '',
-        ], array_values(array_filter($b, 'is_array')));
+        $colecoes = Colecoes::resumo();
+        return array_map(static function (array $x) use ($colecoes): array {
+            $n = (int) ($x['colecao'] ?? 0);
+            $c = $colecoes[$n] ?? null;
+            return [
+                'imagem'   => (string) ($x['imagem'] ?? ''),
+                'titulo'   => (string) ($x['titulo'] ?? ''),
+                'cta_link' => (string) ($x['cta_link'] ?? ''),
+                'colecao'  => $n,
+                'oculto'   => !empty($x['oculto']),
+                'perdida'  => Midia::url($x['imagem'] ?? '') === '',
+                'aviso'    => match (true) {
+                    $n === 0 || $colecoes === null => '',
+                    $c === null                    => 'A coleção deste banner foi excluída. Escolha outra.',
+                    (bool) $c['oculta']            => 'Fora do ar: a coleção está oculta.',
+                    $c['visiveis'] === 0           => 'Fora do ar: a coleção não tem nenhum produto disponível.',
+                    default                        => '',
+                },
+            ];
+        }, array_values(array_filter(is_array($b) ? $b : self::bannersPadrao(), 'is_array')));
     }
 
     private static function prepararBanners(array $lista): array
@@ -185,11 +208,12 @@ final class SiteContent
         $r = [];
         foreach ($lista as $b) {
             $img = is_array($b) ? Midia::url($b['imagem'] ?? '') : '';
-            if ($img === '') {
+            $col = (int) ($b['colecao'] ?? 0);
+            if ($img === '' || ($col > 0 && !Colecoes::noAr($col))) {
                 continue;
             }
-            $link  = self::linkBanner((string) ($b['cta_link'] ?? ''));
-            $alt   = trim((string) ($b['titulo'] ?? ''));
+            $link  = $col > 0 ? Colecoes::url($col) : self::linkBanner((string) ($b['cta_link'] ?? ''));
+            $alt   = trim((string) ($b['titulo'] ?? '')) ?: (string) (Colecoes::resumo()[$col]['nome'] ?? '');
             if ($alt === '' && preg_match('#^/brindes/([a-z0-9-]+)$#', $link, $m)) {
                 $alt = ucfirst(str_replace('-', ' ', $m[1])) . ' para personalizar';
             }
@@ -224,15 +248,12 @@ final class SiteContent
         return '/' . ltrim($link, '/');
     }
 
+    /** As 11 artes do pacote do site, cada uma com a sua coleção. */
     public static function bannersPadrao(): array
     {
-        return [
-            ['imagem' => '/assets/images/banner_mochilas.png',   'titulo' => 'Mochilas corporativas personalizadas',   'cta_link' => '/brindes/bolsas-e-mochilas'],
-            ['imagem' => '/assets/images/banner_canetas.png',    'titulo' => 'Canetas personalizadas para empresas',   'cta_link' => '/brindes/canetas'],
-            ['imagem' => '/assets/images/banner_garrafas.png',   'titulo' => 'Garrafas e squeezes personalizados',     'cta_link' => '/brindes/garrafas-e-squeezes'],
-            ['imagem' => '/assets/images/banner_onboarding.png', 'titulo' => 'Kits corporativos de boas-vindas',       'cta_link' => '/brindes/kits-e-conjuntos'],
-            ['imagem' => '/assets/images/banner_moleskine.png',  'titulo' => 'Cadernos e moleskines personalizados',   'cta_link' => '/brindes/cadernos-e-moleskines'],
-        ];
+        return array_map(static fn (array $c): array => [
+            'imagem' => $c['imagem'], 'titulo' => $c['alt'], 'cta_link' => '', 'colecao' => (int) $c['numero'], 'oculto' => false,
+        ], Colecoes::semente()['colecoes']);
     }
 
     /**

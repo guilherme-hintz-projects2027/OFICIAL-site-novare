@@ -170,15 +170,15 @@ if ($categorias) {
             <?php endif; ?>
         </<?= $tag ?>>
         <?php endforeach; ?>
+    </div>
 
-        <?php if (count($banners) > 1): ?>
-        <div class="absolute bottom-6 right-8 z-30 flex gap-2.5">
+    <?php if (count($banners) > 1): // abaixo da arte, para não cobrir nada dela ?>
+        <div class="flex justify-center gap-2.5 pt-4">
             <?php foreach ($banners as $bi => $b): ?>
-                <button type="button" class="slider-bullet w-3 h-3 rounded-full shadow-sm <?= $bi === 0 ? 'bg-white' : 'bg-white/40' ?> transition-all duration-300" data-slide="<?= (int) $bi ?>" aria-label="Ir para o banner <?= (int) $bi + 1 ?>"></button>
+                <button type="button" class="slider-bullet w-3 h-3 rounded-full shadow-sm <?= $bi === 0 ? 'bg-primary' : 'bg-slate-300' ?> transition-all duration-300" data-slide="<?= (int) $bi ?>" aria-label="Ir para o banner <?= (int) $bi + 1 ?>"></button>
             <?php endforeach; ?>
         </div>
-        <?php endif; ?>
-    </div>
+    <?php endif; ?>
 </section>
 <?php endif; ?>
 
@@ -887,16 +887,16 @@ document.addEventListener('DOMContentLoaded', function () {
             slides[current].classList.remove('opacity-100', 'z-10');
             slides[current].classList.add('opacity-0', 'z-0');
             slides[current].inert = true;
-            bullets[current].classList.remove('bg-white');
-            bullets[current].classList.add('bg-white/40');
+            bullets[current].classList.remove('bg-primary');
+            bullets[current].classList.add('bg-slate-300');
 
             current = idx;
 
             slides[current].classList.remove('opacity-0', 'z-0');
             slides[current].classList.add('opacity-100', 'z-10');
             slides[current].inert = false;
-            bullets[current].classList.remove('bg-white/40');
-            bullets[current].classList.add('bg-white');
+            bullets[current].classList.remove('bg-slate-300');
+            bullets[current].classList.add('bg-primary');
         }
 
         function nextSlide() {

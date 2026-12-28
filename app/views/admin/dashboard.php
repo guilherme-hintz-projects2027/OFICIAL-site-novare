@@ -5,6 +5,7 @@
  * @var string|null $flash
  * @var string $logo
  * @var array  $banners
+ * @var array  $colecoes [['id' => int, 'rotulo' => string]]
  * @var array  $cats     map CATEGORIA => url atual
  * @var array  $cats_salvas  só as trocadas pelo painel
  * @var array  $tops     map chave => ['rotulo'=>..., 'produtos'=>[...]]
@@ -52,6 +53,7 @@ foreach ($tops as $chave => $info) {
         <a href="#top_cadernos" class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300">Top Cadernos</a>
         <a href="#top_garrafas" class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300">Top Garrafas</a>
         <a href="#top_mochilas" class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300">Top Mochilas</a>
+        <a href="/settings-admin/selecoes" class="px-3 py-1.5 rounded-full bg-sky-700 hover:bg-sky-600 text-white flex items-center gap-1"><span class="material-symbols-outlined text-xs">collections_bookmark</span> Seleções</a>
         <a href="/settings-admin/seo" class="px-3 py-1.5 rounded-full bg-sky-700 hover:bg-sky-600 text-white flex items-center gap-1"><span class="material-symbols-outlined text-xs">travel_explore</span> SEO</a>
         <a href="/settings-admin/estoque" class="px-3 py-1.5 rounded-full bg-sky-700 hover:bg-sky-600 text-white flex items-center gap-1"><span class="material-symbols-outlined text-xs">inventory_2</span> Estoque</a>
     </nav>
@@ -110,7 +112,7 @@ foreach ($tops as $chave => $info) {
     <!-- ============ 2) BANNERS ============ -->
     <section id="banners" class="bg-slate-800/50 border border-slate-700 rounded-2xl p-6">
         <h2 class="text-lg font-black text-white flex items-center gap-2 mb-1"><span class="material-symbols-outlined text-sky-400">view_carousel</span> Sequência de banners</h2>
-        <p class="text-xs text-slate-400 mb-1">Envie a arte pronta em <strong class="text-slate-300"><?= e($regras['banner']['rec']) ?></strong> (JPG, PNG ou WebP, até 6 MB) e informe o link. O banner inteiro fica clicável. Arraste para mudar a ordem.</p>
+        <p class="text-xs text-slate-400 mb-1">Envie a arte pronta em <strong class="text-slate-300"><?= e($regras['banner']['rec']) ?></strong> (JPG, PNG ou WebP, até 6 MB) e escolha a coleção que abre no clique. Arraste para mudar a ordem. Os produtos de cada coleção ficam em <a href="/settings-admin/selecoes" class="text-sky-400">Seleções</a>.</p>
         <form method="post" action="/settings-admin/salvar" id="form-banners">
             <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
             <input type="hidden" name="secao" value="banners">
@@ -118,7 +120,8 @@ foreach ($tops as $chave => $info) {
             <div id="banners-list" class="space-y-4 mb-4"></div>
             <div class="flex items-center gap-3">
                 <button type="button" id="add-banner" class="inline-flex items-center gap-1 text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg"><span class="material-symbols-outlined text-base">add</span> Adicionar banner</button>
-                <button class="ml-auto bg-sky-500 hover:bg-sky-400 text-white text-sm font-bold px-5 py-2.5 rounded-lg">Salvar banners</button>
+                <span id="banners-pendente" hidden class="ml-auto text-xs text-amber-300">Alterações ainda não salvas</span>
+                <button class="bg-sky-500 hover:bg-sky-400 text-white text-sm font-bold px-5 py-2.5 rounded-lg">Salvar banners</button>
             </div>
         </form>
     </section>
@@ -176,6 +179,7 @@ foreach ($tops as $chave => $info) {
 <script>
 const CSRF = <?= $enc($csrf) ?>;
 let BANNERS  = <?= $enc($banners) ?>;
+const COLECOES = <?= $enc($colecoes) ?>;
 let CATS     = <?= $enc((object) $cats_salvas) ?>; // só as trocadas no painel; as automáticas seguem automáticas
 let TOPS     = <?= $enc((object) $topsJs) ?>;
 
@@ -260,6 +264,13 @@ function midiaPreviewHtml(b) {
         ? '<video class="w-full h-full object-cover" src="' + esc(b.imagem) + '" autoplay muted loop playsinline></video>'
         : '<img class="w-full h-full object-cover" src="' + esc(b.imagem) + '" alt="">';
 }
+function bannerMudou() { document.getElementById('banners-pendente').hidden = false; }
+function destinoHtml(b) {
+    const existe = !b.colecao || COLECOES.some(c => c.id === b.colecao);
+    return '<option value="0"' + (b.colecao ? '' : ' selected') + '>Outro endereço</option>' +
+        (existe ? '' : '<option value="' + b.colecao + '" selected>Coleção excluída</option>') +
+        COLECOES.map(c => '<option value="' + c.id + '"' + (c.id === b.colecao ? ' selected' : '') + '>' + esc(c.rotulo) + '</option>').join('');
+}
 function renderBanners() {
     bannersList.innerHTML = '';
     BANNERS.forEach((b, i) => {
@@ -271,18 +282,26 @@ function renderBanners() {
                 '<span class="material-symbols-outlined text-slate-500" title="Arraste para mudar a ordem">drag_indicator</span>' +
                 '<span class="text-[10px] font-black text-sky-400">#' + (i + 1) + '</span>' +
             '</div>' +
-            '<div class="w-full sm:w-48 aspect-video rounded-lg bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center flex-shrink-0">' + midiaPreviewHtml(b) + '</div>' +
+            '<div class="w-full sm:w-48 aspect-video rounded-lg bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center flex-shrink-0"' + (b.oculto ? ' style="opacity:.35"' : '') + '>' + midiaPreviewHtml(b) + '</div>' +
             '<div class="flex-grow space-y-3">' +
-                '<label class="block"><span class="block text-[11px] font-bold text-slate-400 mb-1">Link ao clicar no banner</span>' +
-                    '<input class="bn-link w-full rounded-lg bg-slate-800 border border-slate-700 text-slate-100 text-xs px-2.5 py-1.5 outline-none focus:ring-1 focus:ring-sky-500/40" placeholder="/brindes/canetas" value="' + esc(b.cta_link) + '"></label>' +
-                '<div class="flex items-center gap-3">' +
+                '<label class="block"><span class="block text-[11px] font-bold text-slate-400 mb-1">Ao clicar, abre</span>' +
+                    '<select class="bn-destino w-full rounded-lg bg-slate-800 border border-slate-700 text-slate-100 text-xs px-2.5 py-1.5 outline-none focus:ring-1 focus:ring-sky-500/40">' + destinoHtml(b) + '</select></label>' +
+                '<input class="bn-link w-full rounded-lg bg-slate-800 border border-slate-700 text-slate-100 text-xs px-2.5 py-1.5 outline-none focus:ring-1 focus:ring-sky-500/40" placeholder="/brindes/canetas" aria-label="Endereço" value="' + esc(b.cta_link) + '"' + (b.colecao ? ' hidden' : '') + '>' +
+                '<div class="flex flex-wrap items-center gap-3">' +
                     '<label class="cursor-pointer inline-flex items-center gap-1 text-[11px] bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg"><span class="material-symbols-outlined text-sm">upload</span> ' + (b.imagem ? 'Trocar imagem' : 'Enviar imagem') + '<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" class="hidden bn-file"></label>' +
-                    '<button type="button" class="bn-del ml-auto text-red-300 hover:text-red-200 text-[11px] inline-flex items-center gap-1"><span class="material-symbols-outlined text-sm">delete</span> Remover</button>' +
+                    '<button type="button" class="bn-ocultar inline-flex items-center gap-1 text-[11px] bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg"><span class="material-symbols-outlined text-sm">' + (b.oculto ? 'visibility' : 'visibility_off') + '</span> ' + (b.oculto ? 'Mostrar' : 'Ocultar') + '</button>' +
+                    (b.colecao ? '<a href="/settings-admin/selecoes?n=' + b.colecao + '" class="text-[11px] text-sky-400">Ver SKUs</a>' : '') +
+                    '<button type="button" class="bn-del ml-auto text-red-300 hover:text-red-200 text-[11px] inline-flex items-center gap-1"><span class="material-symbols-outlined text-sm">delete</span> Excluir</button>' +
                 '</div>' +
-                '<p class="bn-msg text-[11px] ' + (b.msg ? 'text-emerald-300' : 'text-slate-400') + '">' + esc(b.msg || '') + '</p>' +
+                '<p class="bn-msg text-[11px] ' + (b.msg ? 'text-emerald-300' : 'text-amber-300') + '">' + esc(b.msg || (b.oculto ? 'Oculto: não aparece na home.' : b.aviso) || '') + '</p>' +
             '</div>';
-        el.querySelector('.bn-link').addEventListener('input', ev => { b.cta_link = ev.target.value; });
-        el.querySelector('.bn-del').addEventListener('click', () => { BANNERS.splice(BANNERS.indexOf(b), 1); renderBanners(); });
+        el.querySelector('.bn-link').addEventListener('input', ev => { b.cta_link = ev.target.value; bannerMudou(); });
+        el.querySelector('.bn-destino').addEventListener('change', ev => { b.colecao = +ev.target.value; b.aviso = ''; bannerMudou(); renderBanners(); });
+        el.querySelector('.bn-ocultar').addEventListener('click', () => { b.oculto = !b.oculto; bannerMudou(); renderBanners(); });
+        el.querySelector('.bn-del').addEventListener('click', () => {
+            if (!confirm('Excluir o banner #' + (i + 1) + '? Ele sai da home quando você salvar. A coleção continua em Seleções.')) return;
+            BANNERS.splice(BANNERS.indexOf(b), 1); bannerMudou(); renderBanners();
+        });
         el.querySelector('.bn-file').addEventListener('change', async function () {
             if (!this.files[0]) return;
             const msg = el.querySelector('.bn-msg');
@@ -292,6 +311,7 @@ function renderBanners() {
             // guarda no próprio banner: se a ordem mudou durante o envio, não vai parar no errado
             b.imagem = res.url; b.titulo = ''; b.perdida = false;
             b.msg = 'Imagem enviada. Clique em "Salvar banners" para publicar.';
+            bannerMudou();
             renderBanners();
         });
         wireItem(el, syncBannersOrder);
@@ -299,11 +319,14 @@ function renderBanners() {
     });
 }
 function syncBannersOrder() {
-    BANNERS = [...bannersList.querySelectorAll('.sortable-item')].map(el => BANNERS[+el.dataset.idx]);
+    const nova = [...bannersList.querySelectorAll('.sortable-item')].map(el => BANNERS[+el.dataset.idx]);
+    if (nova.some((b, i) => b !== BANNERS[i])) bannerMudou();
+    BANNERS = nova;
     renderBanners();
 }
 document.getElementById('add-banner').addEventListener('click', () => {
-    BANNERS.push({ imagem: '', titulo: '', cta_link: '' });
+    BANNERS.push({ imagem: '', titulo: '', cta_link: '', colecao: COLECOES.length ? COLECOES[0].id : 0, oculto: false, aviso: '' });
+    bannerMudou();
     renderBanners();
 });
 enableSort(bannersList, syncBannersOrder);
@@ -311,10 +334,10 @@ document.getElementById('form-banners').addEventListener('submit', ev => {
     const vazio = BANNERS.findIndex(b => !b.imagem || b.perdida);
     if (vazio >= 0) {
         ev.preventDefault();
-        alert('O banner #' + (vazio + 1) + ' está sem imagem. Envie a imagem ou remova esse banner.');
+        alert('O banner #' + (vazio + 1) + ' está sem imagem. Envie a imagem ou exclua esse banner.');
         return;
     }
-    document.getElementById('banners-json').value = JSON.stringify(BANNERS.map(b => ({ imagem: b.imagem, titulo: b.titulo, cta_link: b.cta_link })));
+    document.getElementById('banners-json').value = JSON.stringify(BANNERS.map(b => ({ imagem: b.imagem, titulo: b.titulo, cta_link: b.cta_link, colecao: b.colecao, oculto: b.oculto })));
 });
 renderBanners();
 

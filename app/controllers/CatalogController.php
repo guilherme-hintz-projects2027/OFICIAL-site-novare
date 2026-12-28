@@ -507,6 +507,63 @@ final class CatalogController
     }
 
     // ============================================================
+    // COLEÇÕES (/colecao/001-agenda-2027)
+    // ============================================================
+
+    public function colecao(int $id): void
+    {
+        $todas = Colecoes::resumo();
+        if ($todas === null) {
+            throw new RuntimeException('Tabela de coleções indisponível.'); // 500, não 404: é temporário
+        }
+        $c = $todas[$id] ?? null;
+        if ($c === null || $c['oculta']) {
+            $this->erro404();
+            return;
+        }
+        $basePath = Colecoes::url($id);
+        $pagina   = max(1, qint('pagina', 1));
+        if (parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) !== $basePath) {
+            // só o número, ou o nome antigo de uma coleção renomeada
+            $this->redirect($basePath . ($pagina > 1 ? '?pagina=' . $pagina : ''));
+            header('Cache-Control: no-cache'); // o nome pode mudar de novo no painel
+            return;
+        }
+
+        $produtos = Colecoes::produtos($id);
+        $total    = count($produtos);
+        $paginas  = max(1, (int) ceil($total / Colecoes::POR_PAGINA));
+        if ($pagina > $paginas) {
+            $this->erro404();
+            return;
+        }
+        $itens = array_slice($produtos, ($pagina - 1) * Colecoes::POR_PAGINA, Colecoes::POR_PAGINA);
+        $pag   = Seo::paginacao($pagina, $paginas, $basePath);
+        // "Mochilas Urbanas" -> "Mochilas Urbanas Personalizadas" (gênero e número da 1ª palavra)
+        $plural = (bool) preg_match('/^(\S+)s(?=\s|$)/u', $c['nome'], $m);
+        $h1     = preg_match('/personalizad/iu', $c['nome']) ? $c['nome'] : $c['nome'] . ' ' . Seo::personalizado($plural ? $m[1] : $c['nome']) . ($plural ? 's' : '');
+        $bc    = [['url' => '/', 'name' => 'Início'], ['url' => Seo::urlHub(), 'name' => 'Brindes'], ['url' => $basePath, 'name' => $c['nome']]];
+
+        view('colecao', [
+            'colecao'     => $c,
+            'h1'          => $h1,
+            'produtos'    => $itens,
+            'total'       => $total,
+            'pagina'      => $pagina,
+            'paginas'     => $paginas,
+            'base_path'   => $basePath,
+            'breadcrumbs' => $bc,
+        ], $h1 . ($pagina > 1 ? " - Página {$pagina}" : ''), [
+            'description' => Seo::description(sprintf('%s com a logo da sua empresa: %d modelos selecionados, pedido mínimo informado em cada produto e orçamento rápido pelo WhatsApp. Novare Brindes, entrega para todo o Brasil.', $h1, $total)),
+            'canonical'   => $pag['canonical'],
+            'indexavel'   => $total >= 4 && $pag['indexavel'],
+            'breadcrumbs' => $bc,
+            'og_image'    => $itens ? (ImagemLocal::url($itens[0]) ?: null) : null,
+            'schemas'     => $itens ? [Seo::schemaItemList($itens, $h1)] : [],
+        ]);
+    }
+
+    // ============================================================
     // HELPERS
     // ============================================================
 

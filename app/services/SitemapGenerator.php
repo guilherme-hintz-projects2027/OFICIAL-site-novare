@@ -94,6 +94,11 @@ final class SitemapGenerator
                     }
                 } catch (Throwable $e) {
                 }
+                foreach (Colecoes::resumo() ?? [] as $c) {
+                    if (!$c['oculta'] && $c['visiveis'] >= 4) {
+                        self::url(Seo::canonical(Colecoes::url($c['id'])), null);
+                    }
+                }
                 break;
 
             case 'ocasioes':
