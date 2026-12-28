@@ -15,7 +15,6 @@ require_once __DIR__ . '/../config/Database.php';
 final class AdminAuth
 {
     private const EMAIL_PADRAO = 'novarebrindes@gmail.com';
-    private const SENHA_PADRAO = '102030';
 
     /** Cria a tabela e semeia o admin padrão (apenas se não houver nenhum). */
     public static function ensure(): void
@@ -33,10 +32,17 @@ final class AdminAuth
         );
         $existe = (int) $pdo->query('SELECT COUNT(*) FROM admin_users')->fetchColumn();
         if ($existe === 0) {
+            // Este repositório é público: senha padrão no código é porta aberta.
+            // A primeira senha vem do .env (ADMIN_SENHA_INICIAL). Quem já tem usuário não muda.
+            $inicial = (string) (Env::get('ADMIN_SENHA_INICIAL', '') ?? '');
+            if (strlen($inicial) < 10) {
+                error_log('[AdminAuth] Nenhum admin cadastrado. Defina ADMIN_SENHA_INICIAL (10+ caracteres) no .env.');
+                return;
+            }
             $stmt = $pdo->prepare('INSERT INTO admin_users (email, senha_hash) VALUES (:e, :h)');
             $stmt->execute([
                 ':e' => self::EMAIL_PADRAO,
-                ':h' => password_hash(self::SENHA_PADRAO, PASSWORD_DEFAULT),
+                ':h' => password_hash($inicial, PASSWORD_DEFAULT),
             ]);
         }
     }
