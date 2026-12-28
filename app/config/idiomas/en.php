@@ -15,7 +15,7 @@ return [
     'Não vai' => "Don't go",
     'embora!' => 'just yet!',
     'Não achou o que procurava?' => "Didn't find what you were looking for?",
-    'Conte com a nossa curadoria.' => 'Let our team pick the right gifts for you.',
+    'Conte com a nossa curadoria. Nós procuramos para você.' => "Count on our team. We'll find the right gifts for you.",
     'Chamar no WhatsApp' => 'Chat on WhatsApp',
     'Temos certeza que temos algo para você.' => 'We are sure we have something for you.',
     'Não, obrigado' => 'No, thanks',
