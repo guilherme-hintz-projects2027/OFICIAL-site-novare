@@ -265,7 +265,7 @@ final class Seo
     }
 
     /**
-     * Title com a marca UMA vez, sempre no fim. Corta no servidor para
+     * Title com a marca UMA vez, sempre no fim, quando cabe. Corta no servidor para
      * controlarmos onde corta, e não o Google. Idempotente: se o texto já
      * termina com a marca, não duplica (era o bug "| Novare Brindes | Novare Brindes").
      */
@@ -281,10 +281,13 @@ final class Seo
             return $principal;
         }
         $sufixo = self::SEPARADOR . self::MARCA;
-        if (mb_strlen($principal . $sufixo) > self::LIMITE_TITLE) {
-            $principal = self::truncar($principal, self::LIMITE_TITLE - mb_strlen($sufixo));
+        if (mb_strlen($principal . $sufixo) <= self::LIMITE_TITLE) {
+            return $principal . $sufixo;
         }
-        return $principal . $sufixo;
+        // Não cabe com a marca: sai a MARCA, não a palavra-chave. O Google já mostra
+        // o nome do site acima do título; cortar "Personalizada" para caber
+        // "| Novare Brindes" jogava fora justamente o termo buscado.
+        return self::truncar($principal, self::LIMITE_TITLE);
     }
 
     public static function description(string $texto): string
