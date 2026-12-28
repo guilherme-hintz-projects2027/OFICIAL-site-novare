@@ -176,3 +176,10 @@ try {
         $controller->erro500();
     }
 }
+
+// Rotina automática de SEO: roda depois que a página já foi entregue, no máximo a cada 10 min.
+try {
+    SeoRotina::agendar();
+} catch (Throwable $e) {
+    error_log('[SeoRotina] ' . $e->getMessage());
+}

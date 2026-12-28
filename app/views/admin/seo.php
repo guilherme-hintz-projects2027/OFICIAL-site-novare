@@ -5,6 +5,7 @@
  * @var string|null $flash
  * @var bool   $portao_ativo
  * @var array|null $stats
+ * @var array  $rotina       estado da SeoRotina (ultima, semanal_em, alertas, conteudo, falhas)
  * @var array  $operacional  prazo, tecnicas, area
  * @var array  $entidade
  * @var array|null $produto  (com 'imagens' e 'avaliacao')
@@ -42,10 +43,25 @@ $taxa = $stats && $stats['avaliados'] ? round($stats['indexaveis'] / $stats['ava
     <?php endif; ?>
 
     <nav class="flex flex-wrap gap-2 text-[11px] font-bold">
-        <?php foreach (['portao' => 'Portão', 'operacional' => 'Operacional', 'entidade' => 'Empresa', 'produto' => 'Produto', 'categorias' => 'Categorias', 'faq' => 'FAQ', 'ocasioes' => 'Ocasiões', 'blog' => 'Blog', 'facetas' => 'Facetas', 'redirects' => 'Redirects', 'indexnow' => 'IndexNow', 'imagens' => 'Imagens'] as $a => $r): ?>
+        <?php foreach (['rotina' => 'Rotina', 'portao' => 'Portão', 'operacional' => 'Operacional', 'entidade' => 'Empresa', 'produto' => 'Produto', 'categorias' => 'Categorias', 'faq' => 'FAQ', 'ocasioes' => 'Ocasiões', 'blog' => 'Blog', 'facetas' => 'Facetas', 'redirects' => 'Redirects', 'indexnow' => 'IndexNow', 'imagens' => 'Imagens'] as $a => $r): ?>
             <a href="#<?= $a ?>" class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300"><?= $r ?></a>
         <?php endforeach; ?>
     </nav>
+
+    <!-- ============ ROTINA AUTOMÁTICA ============ -->
+    <section id="rotina" class="<?= $card ?>">
+        <h2 class="text-lg font-black text-white flex items-center gap-2 mb-1"><span class="material-symbols-outlined text-sky-400">autorenew</span> Rotina automática</h2>
+        <p class="text-xs text-slate-400 mb-4">Roda sozinha, no máximo a cada 10 minutos, depois que uma página já foi entregue ao visitante: publica o conteúdo da pasta <code>conteudo/</code> do repositório, avisa o IndexNow e converte fotos. Uma vez por semana preenche mínimos, reavalia o portão e refaz os alertas.</p>
+        <div class="grid sm:grid-cols-3 gap-3 mb-4 text-xs">
+            <div class="bg-slate-900 rounded-xl p-4"><div class="text-[10px] uppercase text-slate-500 font-bold">Última execução</div><div class="text-sm font-bold text-slate-200"><?= e($rotina['ultima'] ?? 'ainda não rodou') ?></div></div>
+            <div class="bg-slate-900 rounded-xl p-4"><div class="text-[10px] uppercase text-slate-500 font-bold">Última semanal</div><div class="text-sm font-bold text-slate-200"><?= !empty($rotina['semanal_em']) ? e(date('Y-m-d H:i:s', (int) $rotina['semanal_em'])) : 'ainda não rodou' ?></div></div>
+            <div class="bg-slate-900 rounded-xl p-4"><div class="text-[10px] uppercase text-slate-500 font-bold">Último conteúdo importado</div><div class="text-slate-200"><?= e(implode(', ', (array) ($rotina['conteudo']['importados'] ?? [])) ?: 'nenhum') ?></div></div>
+        </div>
+        <?php foreach ((array) ($rotina['conteudo']['erros'] ?? []) as $x): ?><div class="text-xs text-red-300 mb-1">Conteúdo: <?= e($x) ?></div><?php endforeach; ?>
+        <?php foreach ((array) ($rotina['falhas'] ?? []) as $k => $x): ?><div class="text-xs text-red-300 mb-1">Falha em <?= e((string) $k) ?>: <?= e($x) ?></div><?php endforeach; ?>
+        <?php foreach ((array) ($rotina['alertas'] ?? []) as $x): ?><div class="text-xs text-amber-300 mb-1">Precisa de você: <?= e($x) ?></div><?php endforeach; ?>
+        <form method="post" action="/settings-admin/seo" class="mt-3"><?= $hid('rotina', 'rotina') ?><button class="<?= $btnSec ?>"><span class="material-symbols-outlined text-sm">play_arrow</span> Rodar tudo agora</button></form>
+    </section>
 
     <!-- ============ PORTÃO DE QUALIDADE ============ -->
     <section id="portao" class="<?= $card ?>">
@@ -238,7 +254,7 @@ $taxa = $stats && $stats['avaliados'] ? round($stats['indexaveis'] / $stats['ava
             <label class="text-xs text-slate-300 sm:col-span-2">URL da capa (opcional)<input name="imagem_capa" maxlength="512" value="<?= e($editP['imagem_capa'] ?? '') ?>" class="<?= $inp ?> mt-1"></label>
             <label class="text-xs text-slate-300">Texto alternativo da capa<input name="imagem_alt" maxlength="190" value="<?= e($editP['imagem_alt'] ?? '') ?>" class="<?= $inp ?> mt-1"></label>
             <label class="text-xs text-slate-300">Status<select name="status" class="<?= $inp ?> mt-1"><option value="rascunho" <?= ($editP['status'] ?? 'rascunho') === 'rascunho' ? 'selected' : '' ?>>Rascunho</option><option value="publicado" <?= ($editP['status'] ?? '') === 'publicado' ? 'selected' : '' ?>>Publicado</option></select></label>
-            <label class="text-xs text-slate-300">Publicar em (vazio = agora)<input type="datetime-local" name="publicado_em" value="<?= !empty($editP['publicado_em']) ? e(date('Y-m-d\TH:i', strtotime((string) $editP['publicado_em']))) : '' ?>" class="<?= $inp ?> mt-1"></label>
+            <label class="text-xs text-slate-300">Publicar em (vazio = agora; relógio do servidor, que marca <?= e(date('H:i')) ?>)<input type="datetime-local" name="publicado_em" value="<?= !empty($editP['publicado_em']) ? e(date('Y-m-d\TH:i', strtotime((string) $editP['publicado_em']))) : '' ?>" class="<?= $inp ?> mt-1"></label>
             <div class="text-right self-end"><button class="<?= $btn ?>"><?= $editP ? 'Salvar alterações' : 'Criar matéria' ?></button> <?php if ($editP): ?><a href="/settings-admin/seo#blog" class="<?= $btnSec ?>">Cancelar</a><?php endif; ?></div>
         </form>
         <div class="space-y-2 text-xs">
@@ -306,16 +322,16 @@ $taxa = $stats && $stats['avaliados'] ? round($stats['indexaveis'] / $stats['ava
     <!-- ============ INDEXNOW ============ -->
     <section id="indexnow" class="<?= $card ?>">
         <h2 class="text-lg font-black text-white flex items-center gap-2 mb-1"><span class="material-symbols-outlined text-sky-400">bolt</span> IndexNow (Bing, Yandex, Seznam)</h2>
-        <p class="text-xs text-slate-400 mb-3">Chave gerada automaticamente e publicada em <a class="text-sky-400" target="_blank" href="/<?= e($indexnow_key) ?>.txt">/<?= e($indexnow_key) ?>.txt</a>. A sync da XBZ já envia sozinha o que mudou. Último envio: <span class="text-slate-200"><?= $indexnow_ultimo ? e(($indexnow_ultimo['em'] ?? '') . ' · ' . ($indexnow_ultimo['urls'] ?? 0) . ' URLs · ' . json_encode($indexnow_ultimo['lotes'] ?? [])) : 'nunca' ?></span></p>
+        <p class="text-xs text-slate-400 mb-3">Chave gerada automaticamente e publicada em <a class="text-sky-400" target="_blank" href="/<?= e($indexnow_key) ?>.txt">/<?= e($indexnow_key) ?>.txt</a>. A rotina automática envia sozinha o que mudou. Último envio: <span class="text-slate-200"><?= $indexnow_ultimo ? e(($indexnow_ultimo['em'] ?? '') . ' · ' . ($indexnow_ultimo['urls'] ?? 0) . ' URLs · ' . json_encode($indexnow_ultimo['lotes'] ?? [])) : 'nunca' ?></span></p>
         <form method="post" action="/settings-admin/seo"><?= $hid('indexnow', 'indexnow') ?><button class="<?= $btnSec ?>"><span class="material-symbols-outlined text-sm">send</span> Enviar alterações dos últimos 7 dias</button></form>
     </section>
 
     <!-- ============ IMAGENS ============ -->
     <section id="imagens" class="<?= $card ?>">
         <h2 class="text-lg font-black text-white flex items-center gap-2 mb-1"><span class="material-symbols-outlined text-sky-400">image</span> Imagens locais (WebP no nosso domínio)</h2>
-        <p class="text-xs text-slate-400 mb-3">Imagem puxada do domínio da XBZ atrasa o LCP e não entra no Google Imagens. Cada clique converte um lote de 40 produtos. <?= $imagens['gd'] ? '' : '<strong class="text-red-300">GD/WebP indisponível neste PHP — ative a extensão gd no hPanel.</strong>' ?></p>
+        <p class="text-xs text-slate-400 mb-3">Imagem puxada do domínio da XBZ atrasa o LCP e não entra no Google Imagens. A rotina automática converte 8 a cada 10 minutos; o botão adianta 40. <?= $imagens['gd'] ? '' : '<strong class="text-red-300">GD/WebP indisponível neste PHP — ative a extensão gd no hPanel.</strong>' ?></p>
         <div class="flex items-center gap-4">
-            <div class="text-xs text-slate-300"><strong class="text-emerald-400"><?= (int) $imagens['feitas'] ?></strong> convertidas · <strong class="text-amber-300"><?= (int) $imagens['pendentes'] ?></strong> pendentes</div>
+            <div class="text-xs text-slate-300"><strong class="text-emerald-400"><?= (int) $imagens['feitas'] ?></strong> convertidas · <strong class="text-amber-300"><?= (int) $imagens['pendentes'] ?></strong> pendentes<?= !empty($imagens['erros']) ? ' · <strong class="text-red-300">' . (int) $imagens['erros'] . '</strong> com erro (tenta de novo na semanal)' : '' ?></div>
             <form method="post" action="/settings-admin/seo"><?= $hid('imagens', 'imagens') ?><button class="<?= $btn ?>" <?= $imagens['gd'] ? '' : 'disabled' ?>><span class="material-symbols-outlined text-sm">play_arrow</span> Processar próximo lote</button></form>
         </div>
     </section>

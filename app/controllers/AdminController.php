@@ -187,6 +187,7 @@ final class AdminController
             'flash'        => $this->consumirFlash(),
             'portao_ativo' => Seo::portaoAtivo(),
             'stats'        => is_array($stats) ? $stats : null,
+            'rotina'       => SeoRotina::estado(),
             'operacional'  => (array) (Settings::get('seo_operacional', []) ?: []),
             'entidade'     => (array) (Settings::get('seo_entidade', []) ?: []),
             'produto'      => $produto,
@@ -384,6 +385,10 @@ final class AdminController
             case 'indexnow':
                 $r = IndexNow::enviarAlteracoes($pdo, date('Y-m-d H:i:s', strtotime('-7 days')));
                 return 'IndexNow: ' . json_encode($r, JSON_UNESCAPED_UNICODE);
+
+            case 'rotina':
+                $r = SeoRotina::executar(true);
+                return !empty($r['ocupada']) ? 'A rotina já está rodando. Tente de novo em 1 minuto.' : 'Rotina executada. Veja o resultado abaixo.';
 
             case 'imagens':
                 @set_time_limit(120);
