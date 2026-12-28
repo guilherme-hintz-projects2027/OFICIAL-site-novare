@@ -127,7 +127,7 @@ $entidade = is_array($entidade) ? $entidade : [];
     <script type="application/ld+json"><?= json_encode($s, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?></script>
     <?php endforeach; ?>
 </head>
-<body class="flex flex-col min-h-screen h-full bg-background text-on-background antialiased">
+<body class="flex flex-col min-h-screen bg-background text-on-background antialiased">
     <!-- Google Tag Manager (noscript) -->
     <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-TWRJXWFJ"
     height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>

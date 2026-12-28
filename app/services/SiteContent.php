@@ -25,8 +25,8 @@ final class SiteContent
      * Com 'whatsapp' => 'mensagem', a frase vira link que abre o WhatsApp com esse texto.
      */
     public const TARJA = [
-        ['texto' => 'Transforme sua marca com brindes que encantam. Atendimento especializado!'],
         ['texto' => 'Desconto de 5% no Pix'],
+        ['texto' => 'Transforme sua marca com brindes que encantam. Atendimento especializado!'],
         ['texto' => 'Conheça nossa linha sob medida 3D'],
         ['texto' => 'Sem espaço para mercadoria? Armazene conosco. Consulte'],
     ];
