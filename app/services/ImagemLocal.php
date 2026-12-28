@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/Database.php';
 require_once __DIR__ . '/Cache.php';
+require_once __DIR__ . '/Estoque.php';
 
 /**
  * Baixa a imagem principal do produto (hospedada no domínio da XBZ), converte
@@ -28,22 +29,44 @@ final class ImagemLocal
         return extension_loaded('gd') && function_exists('imagewebp');
     }
 
-    /** @return array{pendentes:int,feitas:int} */
-    public static function status(PDO $pdo): array
+    /** Só o que está no ar: não vale baixar foto de produto esgotado ou inativo. */
+    private static function base(): string
     {
-        $base = "FROM produtos WHERE ativo = 1 AND imagem_principal IS NOT NULL AND imagem_principal <> ''";
-        return [
-            'pendentes' => (int) $pdo->query("SELECT COUNT(*) {$base} AND (imagem_local IS NULL OR imagem_local_origem IS NULL OR imagem_local_origem <> imagem_principal)")->fetchColumn(),
-            'feitas'    => (int) $pdo->query("SELECT COUNT(*) {$base} AND imagem_local IS NOT NULL AND imagem_local_origem = imagem_principal")->fetchColumn(),
-        ];
+        return "FROM produtos WHERE ativo = 1 AND imagem_principal IS NOT NULL AND imagem_principal <> '' AND slug IS NOT NULL" . Estoque::sqlProduto();
     }
 
     /**
-     * Processa até $lote produtos pendentes. Prioriza os que o admin fixou nos
-     * "Top" e nas ocasiões (os mais vistos), depois por id.
+     * Fila = nunca tentado ou a XBZ trocou a foto. Item que deu erro fica com a
+     * origem gravada e imagem_local NULL: sai da fila até tentarErrosDeNovo().
+     * (Antes ele continuava na fila; com 40 fotos quebradas no começo, travava tudo.)
+     */
+    private const SQL_FILA = ' AND (imagem_local_origem IS NULL OR imagem_local_origem <> imagem_principal)';
+    private const SQL_ERRO = ' AND imagem_local IS NULL AND imagem_local_origem = imagem_principal';
+
+    /** @return array{pendentes:int,feitas:int,erros:int} */
+    public static function status(PDO $pdo): array
+    {
+        $base = 'SELECT COUNT(*) ' . self::base();
+        return [
+            'pendentes' => (int) $pdo->query($base . self::SQL_FILA)->fetchColumn(),
+            'feitas'    => (int) $pdo->query($base . ' AND imagem_local IS NOT NULL AND imagem_local_origem = imagem_principal')->fetchColumn(),
+            'erros'     => (int) $pdo->query($base . self::SQL_ERRO)->fetchColumn(),
+        ];
+    }
+
+    /** Devolve à fila as fotos que falharam (a rotina semanal chama). */
+    public static function tentarErrosDeNovo(PDO $pdo): int
+    {
+        return (int) $pdo->exec('UPDATE produtos SET imagem_local_origem = NULL WHERE ativo = 1' . self::SQL_ERRO);
+    }
+
+    /**
+     * Processa até $lote produtos da fila, por id.
+     * $limparCache = false na rotina automática: ela roda a cada 10 minutos e
+     * esvaziar o cache do site nesse ritmo pesaria na hospedagem.
      * @return array{processadas:int,erros:int,restantes:int,mensagens:string[]}
      */
-    public static function processar(PDO $pdo, int $lote = 40, int $tempoMaxSeg = 50): array
+    public static function processar(PDO $pdo, int $lote = 40, int $tempoMaxSeg = 50, bool $limparCache = true): array
     {
         $r = ['processadas' => 0, 'erros' => 0, 'restantes' => 0, 'mensagens' => []];
         if (!self::disponivel()) {
@@ -57,10 +80,7 @@ final class ImagemLocal
         }
 
         $st = $pdo->prepare(
-            "SELECT id, slug, sku_pai, imagem_principal FROM produtos
-             WHERE ativo = 1 AND imagem_principal IS NOT NULL AND imagem_principal <> '' AND slug IS NOT NULL
-               AND (imagem_local IS NULL OR imagem_local_origem IS NULL OR imagem_local_origem <> imagem_principal)
-             ORDER BY id LIMIT :l"
+            'SELECT id, slug, sku_pai, imagem_principal ' . self::base() . self::SQL_FILA . ' ORDER BY id LIMIT :l'
         );
         $st->bindValue(':l', max(1, $lote), PDO::PARAM_INT);
         $st->execute();
@@ -83,7 +103,7 @@ final class ImagemLocal
             }
         }
         $r['restantes'] = self::status($pdo)['pendentes'];
-        if ($r['processadas'] > 0) {
+        if ($limparCache && $r['processadas'] > 0) {
             Cache::flush();
         }
         return $r;

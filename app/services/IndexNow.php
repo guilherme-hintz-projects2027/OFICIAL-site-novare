@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/Settings.php';
 require_once __DIR__ . '/Seo.php';
 require_once __DIR__ . '/Estoque.php';
+require_once __DIR__ . '/../controllers/BlogController.php';
 
 /**
  * IndexNow: avisa Bing, Yandex e Seznam que URLs mudaram (indexação em
@@ -26,6 +27,14 @@ final class IndexNow
     {
         $k = (string) Settings::get('indexnow_key', '');
         if (!preg_match('/^[a-f0-9]{32}$/', $k)) {
+            // Settings devolve vazio também quando o banco falha. Confere direto na tabela
+            // (se o banco estiver fora, isto lança erro) antes de trocar uma chave que já existe.
+            $st = Database::connection()->prepare('SELECT valor FROM configuracoes WHERE chave = :c');
+            $st->execute([':c' => 'indexnow_key']);
+            $salva = (string) json_decode((string) $st->fetchColumn(), true);
+            if (preg_match('/^[a-f0-9]{32}$/', $salva)) {
+                return $salva;
+            }
             $k = bin2hex(random_bytes(16));
             Settings::set('indexnow_key', $k);
         }
@@ -70,11 +79,15 @@ final class IndexNow
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_TIMEOUT        => 20,
             ]);
-            curl_exec($ch);
+            $corpo = curl_exec($ch);
             $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
             curl_close($ch);
             // 200/202 = aceito. 422 costuma ser chave não encontrada no domínio.
-            $lotes[] = ['urls' => count($lote), 'status' => $status];
+            $l = ['urls' => count($lote), 'status' => $status];
+            if ($status >= 400 || $status === 0) {
+                $l['resposta'] = mb_substr(trim(strip_tags((string) $corpo)), 0, 300); // o motivo da recusa aparece no painel
+            }
+            $lotes[] = $l;
         }
         Settings::set('indexnow_ultimo', ['em' => date('Y-m-d H:i:s'), 'urls' => count($urls), 'lotes' => $lotes]);
         return ['ok' => true, 'lotes' => $lotes];
@@ -103,6 +116,16 @@ final class IndexNow
             $st->execute([':d' => $desde]);
             foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $slug) {
                 $urls[] = Seo::canonical(Seo::urlCategoriaSlug($slug));
+            }
+            $st = $pdo->prepare('SELECT categoria_slug, atributo, valor_slug FROM seo_facetas WHERE seo_indexavel = 1 AND updated_at >= :d');
+            $st->execute([':d' => $desde]);
+            foreach ($st->fetchAll() as $f) {
+                $urls[] = Seo::canonical(Seo::urlFaceta($f['categoria_slug'], $f['atributo'], $f['valor_slug']));
+            }
+            $st = $pdo->prepare('SELECT slug FROM blog_posts WHERE ' . BlogController::wherePublicado() . ' AND (updated_at >= :d OR publicado_em >= :d2)');
+            $st->execute([':d' => $desde, ':d2' => $desde]);
+            foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $slug) {
+                $urls[] = Seo::canonical(Seo::urlPost($slug));
             }
             $st = $pdo->prepare('SELECT slug FROM seo_ocasioes WHERE seo_indexavel = 1 AND updated_at >= :d');
             $st->execute([':d' => $desde]);
