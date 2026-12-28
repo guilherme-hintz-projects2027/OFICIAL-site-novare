@@ -12,6 +12,7 @@ require_once __DIR__ . '/ImagemLocal.php';
 require_once __DIR__ . '/BlogImagem.php';
 require_once __DIR__ . '/ConteudoImport.php';
 require_once __DIR__ . '/Colecoes.php';
+require_once __DIR__ . '/TraducaoAuto.php';
 
 /**
  * Rotina de SEO que roda sozinha, sem cron e sem clique.
@@ -22,7 +23,8 @@ require_once __DIR__ . '/Colecoes.php';
  *   sempre      importa /conteudo (quando mudou), avisa o IndexNow das matérias
  *               que acabaram de entrar no ar, gera as imagens das matérias
  *               novas ou editadas, converte 8 fotos do catálogo e traz da XBZ os
- *               produtos das coleções que ainda não estão no site
+ *               produtos das coleções que ainda não estão no site; traduz para o
+ *               inglês um lote do que ainda falta (TraducaoAuto)
  *   semanal     preenche o pedido mínimo que falta, reavalia o portão, envia ao
  *               IndexNow o que mudou, tenta de novo as fotos com erro e monta
  *               a lista de alertas que aparece no topo do painel
@@ -171,6 +173,10 @@ final class SeoRotina
                 return $r === null ? null : array_intersect_key($r, ['ok' => 1, 'em' => 1, 'novos' => 1, 'atualizados' => 1]);
             });
 
+            // também no fim: conversa com um serviço de fora e pode levar dezenas de segundos
+            Settings::set('seo_rotina', $e);
+            self::passo($e, 'ingles', static fn (): ?array => TraducaoAuto::executar($pdo));
+
             $e['ultima'] = date('Y-m-d H:i:s');
             Settings::set('seo_rotina', $e);
             return $e;
@@ -241,6 +247,11 @@ final class SeoRotina
         $velhos = (int) $st->fetchColumn();
         if ($velhos > 0) {
             $a[] = "{$velhos} produtos no ar com ano vencido no nome (agendas de " . ($ano - 2) . ' ou ' . ($ano - 1) . ').';
+        }
+
+        $en = (array) Settings::get('ingles_estado', []);
+        if (!empty($en['erro'])) {
+            $a[] = "Tradução automática para o inglês parada: {$en['erro']}. Faltam " . (int) ($en['faltam'] ?? 0) . ' textos.';
         }
 
         $ult = Settings::get('indexnow_ultimo', null);

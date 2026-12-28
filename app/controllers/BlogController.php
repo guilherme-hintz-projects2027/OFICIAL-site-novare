@@ -31,6 +31,7 @@ final class BlogController
         }
         $posts = $this->publicados(self::POR_PAGINA, ($pagina - 1) * self::POR_PAGINA);
         foreach ($posts as &$p) {
+            $p = Idioma::post($p);
             $p['capa'] = $this->capa($p);
             $p['capa_alt'] = self::capaAlt($p);
         }
@@ -72,6 +73,7 @@ final class BlogController
             return;
         }
 
+        $post = Idioma::post($post);
         $repo = ProductRepository::create();
         $skus = array_values(array_filter(array_map('trim', explode(',', (string) ($post['produtos_skus'] ?? '')))));
         $produtos = $skus ? $repo->porSkus($skus) : [];
@@ -262,6 +264,7 @@ final class BlogController
             return [];
         }
         foreach ($rows as &$r) {
+            $r = Idioma::post($r);
             $r['capa'] = $this->capa($r);
         }
         return $rows;

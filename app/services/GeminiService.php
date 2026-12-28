@@ -28,6 +28,36 @@ final class GeminiService
         );
     }
 
+    /**
+     * Pedido único que devolve JSON, sem repetição: quem chama decide quando tentar de novo.
+     *
+     * @return array{http:int,json:?array<mixed>} http 0 = não conectou
+     */
+    public function json(string $instrucao, string $entrada, int $maxTokens, int $timeout): array
+    {
+        $url = rtrim((string) Env::get('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com'), '/')
+            . '/v1beta/models/' . rawurlencode($this->model) . ':generateContent';
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST           => true,
+            CURLOPT_HTTPHEADER     => ['Content-Type: application/json', str_starts_with($this->apiKey, 'AIza') ? 'x-goog-api-key: ' . $this->apiKey : 'Authorization: Bearer ' . $this->apiKey],
+            CURLOPT_POSTFIELDS     => json_encode([
+                'systemInstruction' => ['parts' => [['text' => $instrucao]]],
+                'contents'          => [['role' => 'user', 'parts' => [['text' => $entrada]]]],
+                'generationConfig'  => ['responseMimeType' => 'application/json', 'temperature' => 0.2, 'maxOutputTokens' => $maxTokens],
+            ], JSON_UNESCAPED_UNICODE),
+            CURLOPT_TIMEOUT        => $timeout,
+            CURLOPT_CONNECTTIMEOUT => 15,
+        ]);
+        $corpo = curl_exec($ch);
+        $http  = curl_errno($ch) === 0 ? (int) curl_getinfo($ch, CURLINFO_HTTP_CODE) : 0;
+        curl_close($ch);
+        $texto = is_string($corpo) ? (json_decode($corpo, true)['candidates'][0]['content']['parts'][0]['text'] ?? null) : null;
+        $json  = is_string($texto) ? json_decode($texto, true) : null;
+        return ['http' => $http, 'json' => is_array($json) ? $json : null];
+    }
+
     public function disponivel(): bool
     {
         return $this->apiKey !== '';

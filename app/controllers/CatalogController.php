@@ -219,7 +219,12 @@ final class CatalogController
         $termo   = q('q', '') ?? '';
         $filtros = $this->filtrosDaQuery();
         $pagina  = max(1, qint('pagina', 1));
-        $resultado = $this->repo->listar($filtros, $pagina, 24);
+        // o catálogo é em português: "backpack" precisa procurar "mochila"
+        $buscar  = $filtros;
+        if (Idioma::ingles() && !empty($buscar['q'])) {
+            $buscar['q'] = NomeIngles::paraPortugues((string) $buscar['q']);
+        }
+        $resultado = $this->repo->listar($buscar, $pagina, 24);
 
         $meta = [
             'indexavel'   => false,
@@ -231,8 +236,8 @@ final class CatalogController
             'resultado'     => $resultado,
             'filtros'       => $filtros,
             'categorias'    => $this->repo->categorias(),
-            'materiais'     => $this->repo->materiais($filtros),
-            'cores'         => $this->repo->cores($filtros),
+            'materiais'     => $this->repo->materiais($buscar),
+            'cores'         => $this->repo->cores($buscar),
             'faixa'         => $this->repo->faixaPreco(),
             'titulo_pagina' => 'Resultados para "' . $termo . '"',
             'eh_busca'      => true,

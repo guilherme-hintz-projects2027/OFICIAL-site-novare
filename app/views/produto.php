@@ -35,7 +35,7 @@ $esgotado   = !empty($produto['esgotado']);
 // payload para o JS (swatches trocam galeria/sku)
 $payload = array_map(static fn ($v) => [
     'sku'     => $v['sku_completo'],
-    'cor'     => $v['cor'],
+    'cor'     => Idioma::rotulo($v['cor']),
     'hex'     => $v['cor_codigo'],
     'imagens' => array_values(array_filter($v['imagens'] ?? [])),
 ], $variacoes);
@@ -223,7 +223,7 @@ $ehTop1 = ($top1Sku !== '' && $produto['sku_pai'] === $top1Sku);
     </section>
 
     <!-- Descrição do fornecedor: por último e rotulada -->
-    <?php if (!empty($produto['descricao'])): ?>
+    <?php if (!empty($produto['descricao']) && Idioma::mostra((string) $produto['descricao'])): ?>
         <section class="mt-10">
             <h2 class="text-xs uppercase tracking-wider font-extrabold text-on-surface mb-3 border-l-2 border-primary pl-2.5">Informações do fabricante</h2>
             <p class="text-secondary text-sm leading-relaxed whitespace-pre-line max-w-3xl"><?= e($produto['descricao']) ?></p>

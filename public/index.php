@@ -14,6 +14,7 @@ declare(strict_types=1);
  *   /colecao/{numero}-{nome}            coleção de um banner (só o número também abre)
  *   /{ocasiao}                          landing de ocasião (tabela seo_ocasioes)
  *   /blog, /blog/{slug}                 blog (tabela blog_posts)
+ *   /idioma                             POST do botão PT/EN (volta para a página de origem)
  *   /produto/{sku}, /catalogo           LEGADO -> 301
  */
 
@@ -54,6 +55,12 @@ if (!$ehLocal && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
         header('Location: https://' . $novoHost . $novoPath . ($qs !== '' ? '?' . $qs : ''), true, 301);
         exit;
     }
+}
+
+// Botão de idioma do topo: grava o cookie e volta para a mesma página (não usa o banco).
+if ($path === '/idioma') {
+    Idioma::trocar();
+    exit;
 }
 
 // Schema/dados do pacote de SEO: cria o que falta no 1º request após o deploy.

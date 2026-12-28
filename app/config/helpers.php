@@ -74,6 +74,12 @@ function view(string $nome, array $dados = [], string $titulo = 'Novare Brindes'
     ob_start();
     require $arquivo;
     $conteudo = ob_get_clean();
+    if (Idioma::ingles()) {
+        ob_start();
+        require APP_VIEWS . '/partials/layout.php';
+        echo Idioma::pagina((string) ob_get_clean());
+        return;
+    }
     require APP_VIEWS . '/partials/layout.php';
 }
 

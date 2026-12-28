@@ -71,7 +71,7 @@ $entidade = Settings::get('seo_entidade', []);
 $entidade = is_array($entidade) ? $entidade : [];
 ?>
 <!DOCTYPE html>
-<html lang="pt-BR" class="h-full">
+<html lang="<?= Idioma::html() ?>" class="h-full">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">

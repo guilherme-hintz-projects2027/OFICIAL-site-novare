@@ -46,6 +46,9 @@
         });
     });
 
+    // idioma da página: o servidor escreve no <html lang> (Idioma.php)
+    const ingles = document.documentElement.lang === 'en';
+
     /* ---------- Página de produto: swatches + galeria + CTA ---------- */
     const prod = document.querySelector('[data-produto]');
     if (prod) {
@@ -64,6 +67,9 @@
         const swatches = Array.from(document.querySelectorAll('#color-swatches button'));
 
         function montarMsg(sku) {
+            if (ingles) {
+                return 'Hi! I found you through your website and I am interested in ' + nome + (sku ? ' (SKU: ' + sku + ')' : '') + '. Could you send me a quote?';
+            }
             var msg = 'Olá, tudo bem? Eu vim através do site e gostei do produto ' + nome;
             if (sku) msg += ' (SKU: ' + sku + ')';
             return msg + ', poderia fazer um orçamento?';
@@ -72,27 +78,27 @@
         // Definição dos 5 ângulos de fallback com seus estilos CSS e tooltips descritivos em português (Aprovado em /grill-me)
         const angulosFallback = [
             {
-                nome: 'Principal',
+                nome: ingles ? 'Main' : 'Principal',
                 style: 'transform: none; transform-origin: center;',
                 thumbStyle: 'transform: scale(0.95);'
             },
             {
-                nome: 'Perspectiva 3D',
+                nome: ingles ? '3D View' : 'Perspectiva 3D',
                 style: 'transform: scale(1.1) rotate(2.5deg) skewY(1deg); filter: drop-shadow(0 6px 12px rgba(0,0,0,0.08));',
                 thumbStyle: 'transform: scale(0.9) rotate(2.5deg) skewY(1deg);'
             },
             {
-                nome: 'Detalhe (Logo)',
+                nome: ingles ? 'Detail (Logo)' : 'Detalhe (Logo)',
                 style: 'transform: scale(1.55); transform-origin: center;',
                 thumbStyle: 'transform: scale(1.35); transform-origin: center;'
             },
             {
-                nome: 'Verso Espelhado',
+                nome: ingles ? 'Mirrored Back' : 'Verso Espelhado',
                 style: 'transform: scaleX(-1);',
                 thumbStyle: 'transform: scaleX(-0.95);'
             },
             {
-                nome: 'Foco Superior',
+                nome: ingles ? 'Top Close-Up' : 'Foco Superior',
                 style: 'transform: scale(1.75); transform-origin: top;',
                 thumbStyle: 'transform: scale(1.4); transform-origin: top;'
             }
@@ -152,7 +158,7 @@
                         const b = document.createElement('button');
                         b.type = 'button';
                         b.className = i === 0 ? 'active' : '';
-                        b.innerHTML = '<img src="' + src + '" alt="Ângulo ' + (i+1) + '" loading="lazy" class="object-contain">';
+                        b.innerHTML = '<img src="' + src + '" alt="' + (ingles ? 'Angle ' : 'Ângulo ') + (i+1) + '" loading="lazy" class="object-contain">';
                         b.addEventListener('click', function () {
                             if (imgMain) {
                                 imgMain.style.opacity = '0';
@@ -504,6 +510,14 @@
             });
         }
     });
+
+    /* ---------- Troca de idioma (mostra no GA4 quanta gente pede inglês) ---------- */
+    const formIdioma = document.querySelector('[data-idioma]');
+    if (formIdioma) {
+        formIdioma.addEventListener('submit', function (e) {
+            pushEvent('troca_idioma', { idioma: e.submitter ? e.submitter.value : '', page_location: window.location.href });
+        });
+    }
 
     /* ---------- Download do catálogo em PDF (página Sobre) ---------- */
     document.addEventListener('click', function (e) {

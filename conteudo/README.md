@@ -44,3 +44,12 @@ Texto com menos de 60 palavras ou parecido demais com o do fornecedor é recusad
 ## `facetas.json` (lista)
 
 H1, title, description e intro das páginas `/brindes/{categoria}/material/{material}`. Só preenche campo vazio.
+
+## `ingles/` (site em inglês, botão da bandeira)
+
+Lido direto do arquivo a cada página, sem importar para o banco. Não muda nada em português.
+
+1. `ingles/textos.json`: `{ "texto exato em português": "texto em inglês" }`. Categorias, perguntas, coleções. Se o português mudar no painel, atualize a chave aqui.
+2. `ingles/blog/{slug}.json`: a matéria inteira, com `titulo`, `resumo`, `corpo`, `faq`, `seo_title`, `seo_description` e `imagem_alt`. Use o mesmo slug da matéria em português.
+
+O que não tiver arquivo é traduzido pelo Gemini (`TraducaoAuto`), se a chave do `.env` estiver válida.

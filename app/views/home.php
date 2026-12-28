@@ -743,6 +743,8 @@ $quadrado = in_array(true, array_column($banners, 'quadrada'), true); // celular
 
 <!-- Avaliações / Depoimentos (Estilo Google Reviews) -->
 <?php
+// Depoimento é fala de cliente, em português: a versão em inglês não mostra esta seção (Idioma.php).
+if (!Idioma::ingles()):
 // Link para o perfil de empresa da Novare Brindes no Google (abre em nova guia).
 $googleReviewsUrl = 'https://www.google.com/search?q=Novare+Brindes+Corporativos+avalia%C3%A7%C3%B5es';
 
@@ -873,6 +875,7 @@ $depoimentos = [
         </button>
     </div>
 </section>
+<?php endif; ?>
 
 
 <!-- JavaScript do Slider Automático de 5 Segundos e Rolagem por Mouse Wheel -->
