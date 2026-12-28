@@ -12,7 +12,8 @@ final class AdminController
 {
     /** Tipos de imagem e dimensões mínimas (px) por uso — garante responsividade. */
     private const REGRAS_IMG = [
-        'banner'    => ['min_w' => 1600, 'min_h' => 1000, 'rotulo' => 'Banner', 'rec' => '1600 × 1000 px'],
+        'banner'     => ['min_w' => 1920, 'min_h' => 640,  'rotulo' => 'Banner de computador', 'rec' => '1920 × 640 px'],
+        'banner_cel' => ['min_w' => 1080, 'min_h' => 1080, 'rotulo' => 'Banner de celular', 'rec' => '1080 × 1080 px'],
         'categoria' => ['min_w' => 300,  'min_h' => 300,  'rotulo' => 'Imagem de categoria', 'rec' => '600 × 600 px, quadrada'],
         'logo'      => ['min_w' => 120,  'min_h' => 40,   'rotulo' => 'Logotipo',           'rec' => 'PNG transparente, ~600 × 200 px'],
     ];
@@ -526,8 +527,8 @@ final class AdminController
             return [
                 'ok'      => true,
                 'url'     => $url,
-                'largura' => 1600,
-                'altura'  => 1000,
+                'largura' => 1920,
+                'altura'  => 640,
                 'video'   => true
             ];
         }
@@ -553,8 +554,8 @@ final class AdminController
                 $w, $h, $regra['rotulo'], $regra['min_w'], $regra['min_h'], $regra['rec']
             )];
         }
-        if ($tipo === 'banner' && abs($w / $h - 1.6) > 0.02) {
-            return ['ok' => false, 'erro' => sprintf('A imagem tem %d×%d. O banner precisa ser 1600×1000, senão seria cortado.', $w, $h)];
+        if (in_array($tipo, ['banner', 'banner_cel'], true) && abs($w / $h * $regra['min_h'] / $regra['min_w'] - 1) > 0.012) {
+            return ['ok' => false, 'erro' => sprintf('A imagem tem %d×%d. O %s precisa ser %d×%d, senão seria cortado.', $w, $h, mb_strtolower($regra['rotulo']), $regra['min_w'], $regra['min_h'])];
         }
         $bin = is_uploaded_file($f['tmp_name']) ? @file_get_contents($f['tmp_name']) : false;
         if ($bin === false || strlen($bin) !== (int) ($f['size'] ?? -1) || !Midia::imagemInteira($bin, $mime)) {
@@ -601,6 +602,13 @@ final class AdminController
             if ($img === '') {
                 return 'ERRO: o banner #' . ($i + 1) . ' está sem imagem. Nada foi salvo; envie a imagem ou exclua esse banner.';
             }
+            $cel = null; // painel aberto antes do campo novo: não mexe na arte de celular
+            if (array_key_exists('imagem_cel', $b)) {
+                $cel = $b['imagem_cel'] === '' ? '' : $this->imagemConfirmada($b['imagem_cel'], 'banner');
+                if ($cel === '' && $b['imagem_cel'] !== '') {
+                    return 'ERRO: a arte de celular do banner #' . ($i + 1) . ' se perdeu. Nada foi salvo; envie de novo ou remova a arte de celular.';
+                }
+            }
             $oculto  = !empty($b['oculto']);
             $colecao = max(0, (int) ($b['colecao'] ?? 0));
             if ($colecao > 0 && !$oculto && !isset($colecoes[$colecao])) {
@@ -611,7 +619,7 @@ final class AdminController
             if ($link !== '' && $ok === '') {
                 return 'ERRO: o link do banner #' . ($i + 1) . ' não é válido. Nada foi salvo.';
             }
-            $novo[] = ['imagem' => $img, 'titulo' => mb_substr(trim((string) ($b['titulo'] ?? '')), 0, 150), 'cta_link' => $ok, 'colecao' => $colecao, 'oculto' => $oculto];
+            $novo[] = ['imagem' => $img, 'titulo' => mb_substr(trim((string) ($b['titulo'] ?? '')), 0, 150), 'cta_link' => $ok, 'colecao' => $colecao, 'oculto' => $oculto] + ($cel === null ? [] : ['imagem_cel' => $cel]);
         }
         Settings::set('banners', $novo);
         $fora = count(array_filter($novo, static fn (array $b) => $b['oculto']));

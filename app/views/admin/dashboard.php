@@ -112,7 +112,7 @@ foreach ($tops as $chave => $info) {
     <!-- ============ 2) BANNERS ============ -->
     <section id="banners" class="bg-slate-800/50 border border-slate-700 rounded-2xl p-6">
         <h2 class="text-lg font-black text-white flex items-center gap-2 mb-1"><span class="material-symbols-outlined text-sky-400">view_carousel</span> Sequência de banners</h2>
-        <p class="text-xs text-slate-400 mb-1">Envie a arte pronta em <strong class="text-slate-300"><?= e($regras['banner']['rec']) ?></strong> (JPG, PNG ou WebP, até 6 MB) e escolha a coleção que abre no clique. Arraste para mudar a ordem. Os produtos de cada coleção ficam em <a href="/settings-admin/selecoes" class="text-sky-400">Seleções</a>.</p>
+        <p class="text-xs text-slate-400 mb-1">Cada banner tem duas artes: computador em <strong class="text-slate-300"><?= e($regras['banner']['rec']) ?></strong> e celular em <strong class="text-slate-300"><?= e($regras['banner_cel']['rec']) ?></strong> (JPG, PNG ou WebP, até 6 MB). Deixe só fundo onde ficam as setas: 150 px de cada lado no computador e 130 × 130 px nos dois cantos de baixo no celular. Escolha também a coleção que abre no clique. Arraste para mudar a ordem. Os produtos de cada coleção ficam em <a href="/settings-admin/selecoes" class="text-sky-400">Seleções</a>.</p>
         <form method="post" action="/settings-admin/salvar" id="form-banners">
             <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
             <input type="hidden" name="secao" value="banners">
@@ -264,6 +264,16 @@ function midiaPreviewHtml(b) {
         ? '<video class="w-full h-full object-cover" src="' + esc(b.previa || b.imagem) + '" autoplay muted loop playsinline></video>'
         : '<img class="w-full h-full object-cover" src="' + esc(b.previa || b.imagem) + '" alt="">';
 }
+function previaCelHtml(b) {
+    if (!b.imagem_cel) return '<span class="text-[10px] text-amber-300 text-center px-1">Sem arte</span>';
+    if (!b.previa_cel) return '<span class="text-[10px] text-red-300 text-center px-1">Perdida</span>';
+    return '<img class="w-full h-full object-contain" src="' + esc(b.previa_cel) + '" alt="">';
+}
+function avisoCel(b) {
+    if (!b.imagem_cel) return 'Sem arte de celular: no celular aparece a de computador, bem menor.';
+    if (!b.previa_cel) return 'A arte de celular se perdeu. Envie de novo ou remova.';
+    return b.imagem_cel.startsWith('/assets/images/') ? 'O celular ainda usa a arte antiga. Envie a de 1080 × 1080.' : '';
+}
 function bannerMudou() { document.getElementById('banners-pendente').hidden = false; }
 function destinoHtml(b) {
     const existe = !b.colecao || COLECOES.some(c => c.id === b.colecao);
@@ -282,18 +292,26 @@ function renderBanners() {
                 '<span class="material-symbols-outlined text-slate-500" title="Arraste para mudar a ordem">drag_indicator</span>' +
                 '<span class="text-[10px] font-black text-sky-400">#' + (i + 1) + '</span>' +
             '</div>' +
-            '<div class="w-full sm:w-48 aspect-[16/10] rounded-lg bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center flex-shrink-0"' + (b.oculto ? ' style="opacity:.35"' : '') + '>' + midiaPreviewHtml(b) + '</div>' +
+            '<div class="flex sm:flex-col gap-3 flex-shrink-0 w-full sm:w-48"' + (b.oculto ? ' style="opacity:.35"' : '') + '>' +
+                '<div class="flex-grow sm:flex-grow-0"><span class="block text-[10px] font-bold text-slate-400 mb-1">Computador</span>' +
+                    '<div class="w-full aspect-[3/1] rounded-lg bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center">' + midiaPreviewHtml(b) + '</div></div>' +
+                '<div><span class="block text-[10px] font-bold text-slate-400 mb-1">Celular</span>' +
+                    '<div class="bn-previa-cel w-24 aspect-square rounded-lg bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center">' + previaCelHtml(b) + '</div></div>' +
+            '</div>' +
             '<div class="flex-grow space-y-3">' +
                 '<label class="block"><span class="block text-[11px] font-bold text-slate-400 mb-1">Ao clicar, abre</span>' +
                     '<select class="bn-destino w-full rounded-lg bg-slate-800 border border-slate-700 text-slate-100 text-xs px-2.5 py-1.5 outline-none focus:ring-1 focus:ring-sky-500/40">' + destinoHtml(b) + '</select></label>' +
                 '<input class="bn-link w-full rounded-lg bg-slate-800 border border-slate-700 text-slate-100 text-xs px-2.5 py-1.5 outline-none focus:ring-1 focus:ring-sky-500/40" placeholder="/brindes/canetas" aria-label="Endereço" value="' + esc(b.cta_link) + '"' + (b.colecao ? ' hidden' : '') + '>' +
                 '<div class="flex flex-wrap items-center gap-3">' +
-                    '<label class="cursor-pointer inline-flex items-center gap-1 text-[11px] bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg"><span class="material-symbols-outlined text-sm">upload</span> ' + (b.imagem ? 'Trocar imagem' : 'Enviar imagem') + '<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" class="hidden bn-file"></label>' +
+                    '<label class="cursor-pointer inline-flex items-center gap-1 text-[11px] bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg"><span class="material-symbols-outlined text-sm">upload</span> ' + (b.imagem ? 'Trocar arte de computador' : 'Enviar arte de computador') + '<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" class="hidden bn-file" data-tipo="banner"></label>' +
+                    '<label class="cursor-pointer inline-flex items-center gap-1 text-[11px] bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg"><span class="material-symbols-outlined text-sm">upload</span> ' + (b.imagem_cel ? 'Trocar arte de celular' : 'Enviar arte de celular') + '<input type="file" accept="image/jpeg,image/png,image/webp" class="hidden bn-file" data-tipo="banner_cel"></label>' +
+                    (b.imagem_cel ? '<button type="button" class="bn-sem-cel text-[11px] text-sky-400">Remover arte de celular</button>' : '') +
                     '<button type="button" class="bn-ocultar inline-flex items-center gap-1 text-[11px] bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg"><span class="material-symbols-outlined text-sm">' + (b.oculto ? 'visibility' : 'visibility_off') + '</span> ' + (b.oculto ? 'Mostrar' : 'Ocultar') + '</button>' +
                     (b.colecao ? '<a href="/settings-admin/selecoes?n=' + b.colecao + '" class="text-[11px] text-sky-400">Ver SKUs</a>' : '') +
                     '<button type="button" class="bn-del ml-auto text-red-300 hover:text-red-200 text-[11px] inline-flex items-center gap-1"><span class="material-symbols-outlined text-sm">delete</span> Excluir</button>' +
                 '</div>' +
                 '<p class="bn-msg text-[11px] ' + (b.msg ? 'text-emerald-300' : 'text-amber-300') + '">' + esc(b.msg || (b.oculto ? 'Oculto: não aparece na home.' : b.aviso) || '') + '</p>' +
+                (avisoCel(b) ? '<p class="bn-aviso-cel text-[11px] text-amber-300">' + esc(avisoCel(b)) + '</p>' : '') +
             '</div>';
         el.querySelector('.bn-link').addEventListener('input', ev => { b.cta_link = ev.target.value; bannerMudou(); });
         el.querySelector('.bn-destino').addEventListener('change', ev => { b.colecao = +ev.target.value; b.aviso = ''; bannerMudou(); renderBanners(); });
@@ -302,18 +320,21 @@ function renderBanners() {
             if (!confirm('Excluir o banner #' + (i + 1) + '? Ele sai da home quando você salvar. A coleção continua em Seleções.')) return;
             BANNERS.splice(BANNERS.indexOf(b), 1); bannerMudou(); renderBanners();
         });
-        el.querySelector('.bn-file').addEventListener('change', async function () {
+        const semCel = el.querySelector('.bn-sem-cel');
+        if (semCel) semCel.addEventListener('click', () => { b.imagem_cel = b.previa_cel = ''; bannerMudou(); renderBanners(); });
+        el.querySelectorAll('.bn-file').forEach(inp => inp.addEventListener('change', async function () {
             if (!this.files[0]) return;
             const msg = el.querySelector('.bn-msg');
             msg.textContent = 'Enviando...'; msg.className = 'bn-msg text-[11px] text-slate-400';
-            const res = await apiUpload(this.files[0], 'banner');
+            const res = await apiUpload(this.files[0], this.dataset.tipo);
             if (!res.ok) { msg.textContent = res.erro; msg.className = 'bn-msg text-[11px] text-red-300'; this.value = ''; return; }
             // guarda no próprio banner: se a ordem mudou durante o envio, não vai parar no errado
-            b.imagem = b.previa = res.url; b.titulo = ''; b.perdida = false;
+            if (this.dataset.tipo === 'banner_cel') { b.imagem_cel = b.previa_cel = res.url; }
+            else { b.imagem = b.previa = res.url; b.titulo = ''; b.perdida = false; }
             b.msg = 'Imagem enviada. Clique em "Salvar banners" para publicar.';
             bannerMudou();
             renderBanners();
-        });
+        }));
         wireItem(el, syncBannersOrder);
         bannersList.appendChild(el);
     });
@@ -325,7 +346,7 @@ function syncBannersOrder() {
     renderBanners();
 }
 document.getElementById('add-banner').addEventListener('click', () => {
-    BANNERS.push({ imagem: '', titulo: '', cta_link: '', colecao: COLECOES.length ? COLECOES[0].id : 0, oculto: false, aviso: '' });
+    BANNERS.push({ imagem: '', imagem_cel: '', previa_cel: '', titulo: '', cta_link: '', colecao: COLECOES.length ? COLECOES[0].id : 0, oculto: false, aviso: '' });
     bannerMudou();
     renderBanners();
 });
@@ -334,10 +355,10 @@ document.getElementById('form-banners').addEventListener('submit', ev => {
     const vazio = BANNERS.findIndex(b => !b.imagem || b.perdida);
     if (vazio >= 0) {
         ev.preventDefault();
-        alert('O banner #' + (vazio + 1) + ' está sem imagem. Envie a imagem ou exclua esse banner.');
+        alert('O banner #' + (vazio + 1) + ' está sem a arte de computador. Envie a arte ou exclua esse banner.');
         return;
     }
-    document.getElementById('banners-json').value = JSON.stringify(BANNERS.map(b => ({ imagem: b.imagem, titulo: b.titulo, cta_link: b.cta_link, colecao: b.colecao, oculto: b.oculto })));
+    document.getElementById('banners-json').value = JSON.stringify(BANNERS.map(b => ({ imagem: b.imagem, imagem_cel: b.imagem_cel, titulo: b.titulo, cta_link: b.cta_link, colecao: b.colecao, oculto: b.oculto })));
 });
 renderBanners();
 

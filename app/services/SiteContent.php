@@ -156,11 +156,12 @@ final class SiteContent
     }
 
     /**
-     * Banners do hero, prontos para a página: arte pronta em 1600 × 1000 e o destino.
+     * Banners do hero, prontos para a página: arte de computador (1920 × 640), arte de
+     * celular (1080 × 1080) e o destino.
      * Ficam de fora o banner oculto, o de coleção fora do ar e o que perdeu a
      * imagem. O site nunca mostra banner quebrado ou que leva a uma página vazia.
      *
-     * @return array<int,array{imagem:string,link:string,alt:string,externo:bool,video:bool}> [] = home sem banner
+     * @return array<int,array{imagem:string,celular:string,quadrada:bool,larga:bool,link:string,alt:string,externo:bool,video:bool}> [] = home sem banner
      */
     public static function banners(): array
     {
@@ -192,6 +193,8 @@ final class SiteContent
                 'colecao'  => $n,
                 'oculto'   => !empty($x['oculto']),
                 'previa'   => self::comVersao(Midia::url($x['imagem'] ?? '')),
+                'imagem_cel'  => self::arteCelular($x),
+                'previa_cel'  => self::comVersao(Midia::url(self::arteCelular($x))),
                 'perdida'  => Midia::url($x['imagem'] ?? '') === '',
                 'aviso'    => match (true) {
                     $n === 0 || $colecoes === null => '',
@@ -202,6 +205,22 @@ final class SiteContent
                 },
             ];
         }, array_values(array_filter(is_array($b) ? $b : self::bannersPadrao(), 'is_array')));
+    }
+
+    /** Pasta das artes 1600 × 1000 que o celular usa até chegar a arte própria dele. */
+    private const CELULAR_REL = '/assets/images/banners/celular/';
+
+    /**
+     * Arte de celular do banner ('' = não tem, o celular mostra a de computador).
+     * Banner que ainda não passou pelo campo novo usa a arte antiga do pacote do site.
+     */
+    private static function arteCelular(array $b): string
+    {
+        if (array_key_exists('imagem_cel', $b)) {
+            return trim((string) $b['imagem_cel']);
+        }
+        $img = (string) ($b['imagem'] ?? '');
+        return str_starts_with($img, '/assets/images/banners/') ? Midia::url(self::CELULAR_REL . basename($img)) : '';
     }
 
     /**
@@ -223,12 +242,16 @@ final class SiteContent
                 continue;
             }
             $link  = $col > 0 ? Colecoes::url($col) : self::linkBanner((string) ($b['cta_link'] ?? ''));
+            $cel   = Midia::url(self::arteCelular($b)); // arte de celular perdida: usa a de computador
             $alt   = trim((string) ($b['titulo'] ?? '')) ?: (string) (Colecoes::resumo()[$col]['nome'] ?? '');
             if ($alt === '' && preg_match('#^/brindes/([a-z0-9-]+)$#', $link, $m)) {
                 $alt = ucfirst(str_replace('-', ' ', $m[1])) . ' para personalizar';
             }
             $r[] = [
                 'imagem'  => self::comVersao($img),
+                'celular' => self::comVersao($cel),
+                'larga'   => str_starts_with($cel, self::CELULAR_REL),
+                'quadrada' => $cel !== '' && !str_starts_with($cel, self::CELULAR_REL),
                 'link'    => $link,
                 'alt'     => $alt ?: 'Brindes corporativos personalizados Novare Brindes',
                 'externo' => str_starts_with($link, 'http'),

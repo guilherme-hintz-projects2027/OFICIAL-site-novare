@@ -153,20 +153,30 @@ if ($categorias) {
 </section>
 <?php endif; ?>
 
-<!-- Banners: arte pronta em 1600 × 1000, inteira e clicável (gerenciados no painel) -->
-<?php $banners = SiteContent::banners(); ?>
+<!-- Banners: arte de computador 1920 × 640 e de celular 1080 × 1080, inteiras e clicáveis (gerenciados no painel) -->
+<?php
+$banners  = SiteContent::banners();
+$quadrado = in_array(true, array_column($banners, 'quadrada'), true); // celular: faixa quadrada a partir da 1ª arte 1080 × 1080
+?>
 <?php if ($banners): ?>
-<section class="hero mb-16 select-none" id="hero-slider" aria-label="Destaques">
+<section class="hero<?= $quadrado ? ' hero-quadrada' : '' ?> mb-16 select-none" id="hero-slider" aria-label="Destaques">
     <div class="hero-arte">
         <?php foreach ($banners as $bi => $b):
             $classe = 'hero-slide absolute inset-0 block ' . ($bi === 0 ? 'opacity-100 z-10' : 'opacity-0 z-0') . ' transition-all duration-1000 ease-in-out';
             $tag    = $b['link'] !== '' ? 'a' : 'div';
+            // arte com outra proporção: no celular aparece inteira, com o fundo desfocado nas sobras
+            $inteira = !$b['video'] && !($quadrado ? $b['quadrada'] : $b['larga']);
+            $fundo   = str_replace(["'", '(', ')', '\\'], ['%27', '%28', '%29', '%5C'], $b['celular'] ?: $b['imagem']);
+            $classe .= $inteira ? ' hero-inteira' : '';
         ?>
-        <<?= $tag ?> class="<?= $classe ?>" data-duration="5000"<?= $bi > 0 ? ' inert' : '' ?><?php if ($tag === 'a'): ?> href="<?= e($b['link']) ?>"<?= $b['externo'] ? ' target="_blank" rel="noopener"' : '' ?><?= $b['video'] ? ' aria-label="' . e($b['alt']) . '"' : '' ?><?php endif; ?>>
+        <<?= $tag ?> class="<?= $classe ?>"<?= $inteira ? ' style="--fundo:url(\'' . e($fundo) . '\')"' : '' ?> data-duration="5000"<?= $bi > 0 ? ' inert' : '' ?><?php if ($tag === 'a'): ?> href="<?= e($b['link']) ?>"<?= $b['externo'] ? ' target="_blank" rel="noopener"' : '' ?><?= $b['video'] ? ' aria-label="' . e($b['alt']) . '"' : '' ?><?php endif; ?>>
             <?php if ($b['video']): ?>
                 <video class="w-full h-full object-cover" autoplay muted loop playsinline src="<?= e($b['imagem']) ?>"></video>
             <?php else: ?>
-                <img class="w-full h-full object-cover" src="<?= e($b['imagem']) ?>" alt="<?= e($b['alt']) ?>" width="1600" height="1000" decoding="async" <?= $bi === 0 ? 'fetchpriority="high"' : 'loading="lazy"' ?>>
+                <picture class="contents">
+                    <?php if ($b['celular'] !== ''): ?><source media="(max-width: 767px)" srcset="<?= e($b['celular']) ?>"><?php endif; ?>
+                    <img class="w-full h-full object-cover" src="<?= e($b['imagem']) ?>" alt="<?= e($b['alt']) ?>" width="1920" height="640" decoding="async" <?= $bi === 0 ? 'fetchpriority="high"' : 'loading="lazy"' ?>>
+                </picture>
             <?php endif; ?>
         </<?= $tag ?>>
         <?php endforeach; ?>
