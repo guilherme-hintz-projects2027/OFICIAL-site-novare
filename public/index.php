@@ -71,6 +71,8 @@ try {
     error_log('[Front] ' . $e->getMessage());
     http_response_code(503);
     header('Retry-After: 30');
+    // só o número do erro do MySQL (ex.: 1040), para saber a causa sem abrir o log do servidor
+    header('X-Erro-Banco: ' . (int) ($e->getPrevious()?->getCode() ?? 0));
     view('erro', [
         'codigo' => 503,
         'titulo' => 'Voltamos em instantes',

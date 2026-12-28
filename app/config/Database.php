@@ -17,12 +17,15 @@ final class Database
     private static ?PDO $pdo = null;
 
     /** Já esgotou as tentativas neste request: não faz o visitante esperar de novo. */
-    private static bool $semConexao = false;
+    private static ?RuntimeException $semConexao = null;
 
     public static function connection(): PDO
     {
         if (self::$pdo instanceof PDO) {
             return self::$pdo;
+        }
+        if (self::$semConexao !== null) {
+            throw self::$semConexao;
         }
 
         $host = Env::require('DB_HOST');
@@ -48,10 +51,9 @@ final class Database
         try {
             self::$pdo = self::abrir($dsn, $user, $pass, $options);
         } catch (PDOException $e) {
-            self::$semConexao = true;
             // Detalhe vai só para o log; usuário recebe mensagem genérica.
             error_log('[Database] Falha de conexão: ' . $e->getMessage());
-            throw new RuntimeException('Não foi possível conectar ao banco de dados.', 0, $e);
+            throw self::$semConexao = new RuntimeException('Não foi possível conectar ao banco de dados.', 0, $e);
         }
 
         return self::$pdo;
@@ -65,13 +67,14 @@ final class Database
      */
     private static function abrir(string $dsn, string $user, string $pass, array $options): PDO
     {
+        $inicio = microtime(true);
         for ($espera = 100000; ; $espera *= 2) {
             try {
                 return new PDO($dsn, $user, $pass, $options);
             } catch (PDOException $e) {
-                // 1040 e 1203: sem vaga; 1226: limite do usuário na hospedagem compartilhada
-                $semVaga = preg_match('/\[(1040|1203|1226)\]/', $e->getMessage()) === 1;
-                if (!$semVaga || self::$semConexao || $espera > 400000) {
+                // senha, permissão ou nome do banco errados não se resolvem esperando
+                $definitivo = in_array((int) $e->getCode(), [1044, 1045, 1049], true);
+                if ($definitivo || $espera > 400000 || microtime(true) - $inicio > 1.0) {
                     throw $e;
                 }
                 usleep($espera + random_int(0, 50000));
@@ -85,6 +88,6 @@ final class Database
     public static function reset(): void
     {
         self::$pdo = null;
-        self::$semConexao = false;
+        self::$semConexao = null;
     }
 }
