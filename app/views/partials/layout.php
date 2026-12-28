@@ -188,39 +188,6 @@ $entidade = is_array($entidade) ? $entidade : [];
         <?= $conteudo ?>
     </main>
 
-    <!-- Newsletter Premium 5% OFF -->
-    <section class="bg-slate-50 border-t border-b border-surface-container/30 py-12 select-none" id="section-newsletter">
-        <div class="max-w-7xl mx-auto px-6 md:px-12 flex flex-col lg:flex-row items-center justify-between gap-8">
-            <!-- Textos Promocionais -->
-            <div class="max-w-xl text-center lg:text-left">
-                <h3 class="text-xl md:text-2xl font-black tracking-tight text-slate-900 mb-2 uppercase">
-                    GANHE <span class="text-primary font-black border border-primary/20 px-2.5 py-0.5 rounded-lg bg-primary/5 text-sky-600">[5% OFF]</span> NA SUA PRIMEIRA COTAÇÃO!
-                </h3>
-                <p class="text-xs text-slate-500 font-semibold leading-relaxed">
-                    Cadastre-se, receba novidades e garanta 5% de desconto no seu primeiro orçamento.
-                    <span class="block text-[10px] text-slate-400 mt-1 font-bold">*consulte condições. *não acumulativo.</span>
-                </p>
-            </div>
-            <!-- Formulário com inputs pílula -->
-            <form id="newsletter-form" class="w-full lg:w-auto flex flex-col sm:flex-row items-center gap-3 sm:min-w-[500px]">
-                <div class="w-full relative">
-                    <input type="text" placeholder="NOME" required class="w-full bg-white border border-slate-200 text-slate-800 text-[10px] font-black tracking-wider px-6 py-4 rounded-full focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all uppercase placeholder-slate-400" name="nome" />
-                </div>
-                <div class="w-full relative">
-                    <input type="email" placeholder="E-MAIL" required class="w-full bg-white border border-slate-200 text-slate-800 text-[10px] font-black tracking-wider px-6 py-4 rounded-full focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all uppercase placeholder-slate-400" name="email" />
-                </div>
-                <button type="submit" class="w-full sm:w-auto bg-slate-900 hover:bg-slate-950 text-white text-[10px] font-black tracking-widest px-8 py-4 rounded-full hover:scale-105 active:scale-95 transition-all uppercase whitespace-nowrap shadow-md cursor-pointer">
-                    CADASTRAR
-                </button>
-            </form>
-            <!-- Div de Feedback Sucesso Oculta -->
-            <div id="newsletter-success" class="hidden w-full lg:w-auto text-center py-4 px-8 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-full items-center justify-center gap-2.5 font-black text-xs shadow-sm animate-pulse">
-                <span class="material-symbols-outlined text-sm font-bold">check_circle</span>
-                🎉 Cadastro realizado! Seu cupom de 5% OFF foi enviado!
-            </div>
-        </div>
-    </section>
-
     <!-- Footer -->
     <footer class="bg-slate-950 text-white mt-auto">
         <div class="max-w-7xl mx-auto px-6 md:px-12 py-16">

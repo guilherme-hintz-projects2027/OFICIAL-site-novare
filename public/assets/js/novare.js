@@ -490,29 +490,5 @@
         });
     });
 
-    /* ---------- Formulário de Newsletter (Envio Assíncrono com Feedback Verde) ---------- */
-    const newsForm = document.getElementById('newsletter-form');
-    const newsSuccess = document.getElementById('newsletter-success');
-    if (newsForm && newsSuccess) {
-        newsForm.addEventListener('submit', function (e) {
-            e.preventDefault();
-            const btn = newsForm.querySelector('button[type="submit"]');
-            btn.innerHTML = `<span class="inline-block animate-spin mr-1">&#8635;</span> PROCESSANDO...`;
-            btn.disabled = true;
-            
-            // Dispara evento de conversão de lead no Google Tag Manager / GA4 / Google Ads
-            pushEvent('generate_lead', {
-                lead_type: 'newsletter',
-                form_id: 'newsletter-form',
-                page_location: window.location.href
-            });
-
-            // Simula o AJAX de cadastro com tempo de resposta refinado de 1 segundo
-            setTimeout(() => {
-                newsForm.style.display = 'none';
-                newsSuccess.style.display = 'flex';
-            }, 1000);
-        });
-    }
 })();
 
