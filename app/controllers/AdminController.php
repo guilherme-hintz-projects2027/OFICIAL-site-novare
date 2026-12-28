@@ -356,10 +356,10 @@ final class AdminController
                     return 'Categoria ou material inválido.';
                 }
                 $pdo->prepare(
-                    'INSERT INTO seo_facetas (categoria_slug, atributo, valor, valor_slug, valor_label, intro_seo, volume_busca, seo_indexavel)
-                     VALUES (:c, "material", :v, :vs, :vl, :i, :vb, :x)
-                     ON DUPLICATE KEY UPDATE valor = VALUES(valor), valor_label = VALUES(valor_label), intro_seo = VALUES(intro_seo), volume_busca = VALUES(volume_busca), seo_indexavel = VALUES(seo_indexavel)'
-                )->execute([':c' => $catSlug, ':v' => $valor, ':vs' => Seo::slugify($valor), ':vl' => $t('valor_label', 190) ?? $valor, ':i' => $t('intro_seo'), ':vb' => (int) ($_POST['volume_busca'] ?? 0) ?: null, ':x' => !empty($_POST['seo_indexavel']) ? 1 : 0]);
+                    'INSERT INTO seo_facetas (categoria_slug, atributo, valor, valor_slug, valor_label, h1, seo_title, seo_description, intro_seo, volume_busca, seo_indexavel)
+                     VALUES (:c, "material", :v, :vs, :vl, :h1, :st, :sd, :i, :vb, :x)
+                     ON DUPLICATE KEY UPDATE h1 = VALUES(h1), seo_title = VALUES(seo_title), seo_description = VALUES(seo_description), valor = VALUES(valor), valor_label = VALUES(valor_label), intro_seo = VALUES(intro_seo), volume_busca = VALUES(volume_busca), seo_indexavel = VALUES(seo_indexavel)'
+                )->execute([':c' => $catSlug, ':v' => $valor, ':vs' => Seo::slugify($valor), ':vl' => $t('valor_label', 190) ?? $valor, ':h1' => $t('h1', 190), ':st' => $t('seo_title', 70), ':sd' => $t('seo_description', 180), ':i' => $t('intro_seo'), ':vb' => (int) ($_POST['volume_busca'] ?? 0) ?: null, ':x' => !empty($_POST['seo_indexavel']) ? 1 : 0]);
                 return 'Faceta salva.';
 
             case 'faceta_del':

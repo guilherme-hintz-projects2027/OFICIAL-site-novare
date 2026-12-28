@@ -259,20 +259,25 @@ $taxa = $stats && $stats['avaliados'] ? round($stats['indexaveis'] / $stats['ava
     <section id="facetas" class="<?= $card ?>">
         <h2 class="text-lg font-black text-white flex items-center gap-2 mb-1"><span class="material-symbols-outlined text-sky-400">filter_alt</span> Facetas promovidas (categoria × material)</h2>
         <p class="text-xs text-slate-400 mb-4">Só vira URL indexável (<code>/brindes/canecas/material/ceramica</code>) combinação com demanda comprovada, 8+ produtos e intro própria. O resto continua como filtro livre (noindex).</p>
+        <?php $editF = null; foreach ($facetas as $f) { if ((string) $f['id'] === (string) q('faceta_id', '')) { $editF = $f; } } ?>
         <form method="post" action="/settings-admin/seo" class="grid sm:grid-cols-4 gap-3 mb-6"><?= $hid('faceta_salvar', 'facetas') ?>
-            <label class="text-xs text-slate-300">Categoria<select name="categoria_slug" class="<?= $inp ?> mt-1"><?php foreach ($categorias as $c): ?><option value="<?= e($c['slug']) ?>"><?= e($c['nome']) ?></option><?php endforeach; ?></select></label>
-            <label class="text-xs text-slate-300">Material (valor do banco)<select name="valor" class="<?= $inp ?> mt-1"><?php foreach ($materiais as $m): ?><option value="<?= e($m['material']) ?>"><?= e($m['material']) ?> (<?= (int) $m['n'] ?>)</option><?php endforeach; ?></select></label>
-            <label class="text-xs text-slate-300">Rótulo<input name="valor_label" placeholder="ex.: Porcelana" class="<?= $inp ?> mt-1"></label>
-            <label class="text-xs text-slate-300">Volume de busca/mês<input name="volume_busca" type="number" class="<?= $inp ?> mt-1"></label>
-            <label class="text-xs text-slate-300 sm:col-span-3">Intro própria (80+ palavras)<textarea name="intro_seo" rows="3" class="<?= $inp ?> mt-1"></textarea></label>
-            <label class="flex items-center gap-2 text-xs text-slate-200"><input type="checkbox" name="seo_indexavel" value="1" class="rounded bg-slate-900 border-slate-600 text-sky-500"> Indexável</label>
+            <label class="text-xs text-slate-300">Categoria<select name="categoria_slug" class="<?= $inp ?> mt-1"><?php foreach ($categorias as $c): ?><option value="<?= e($c['slug']) ?>" <?= ($editF['categoria_slug'] ?? '') === $c['slug'] ? 'selected' : '' ?>><?= e($c['nome']) ?></option><?php endforeach; ?></select></label>
+            <label class="text-xs text-slate-300">Material (valor do banco)<select name="valor" class="<?= $inp ?> mt-1"><?php foreach ($materiais as $m): ?><option value="<?= e($m['material']) ?>" <?= ($editF['valor'] ?? '') === $m['material'] ? 'selected' : '' ?>><?= e($m['material']) ?> (<?= (int) $m['n'] ?>)</option><?php endforeach; ?></select></label>
+            <label class="text-xs text-slate-300">Rótulo<input name="valor_label" value="<?= e($editF['valor_label'] ?? '') ?>" placeholder="ex.: Porcelana" class="<?= $inp ?> mt-1"></label>
+            <label class="text-xs text-slate-300">Volume de busca/mês<input name="volume_busca" type="number" value="<?= e((string) ($editF['volume_busca'] ?? '')) ?>" class="<?= $inp ?> mt-1"></label>
+            <label class="text-xs text-slate-300 sm:col-span-2">H1 (vazio = automático)<input name="h1" maxlength="190" value="<?= e($editF['h1'] ?? '') ?>" placeholder="Copos Térmicos Personalizados com Logo" class="<?= $inp ?> mt-1"></label>
+            <label class="text-xs text-slate-300 sm:col-span-2">Title (até 60; vazio = automático)<input name="seo_title" maxlength="70" value="<?= e($editF['seo_title'] ?? '') ?>" class="<?= $inp ?> mt-1"></label>
+            <label class="text-xs text-slate-300 sm:col-span-4">Meta description (até 155)<input name="seo_description" maxlength="180" value="<?= e($editF['seo_description'] ?? '') ?>" class="<?= $inp ?> mt-1"></label>
+            <label class="text-xs text-slate-300 sm:col-span-3">Intro própria (80+ palavras)<textarea name="intro_seo" rows="3" class="<?= $inp ?> mt-1"><?= e($editF['intro_seo'] ?? '') ?></textarea></label>
+            <label class="flex items-center gap-2 text-xs text-slate-200"><input type="checkbox" name="seo_indexavel" value="1" <?= !empty($editF['seo_indexavel']) ? 'checked' : '' ?> class="rounded bg-slate-900 border-slate-600 text-sky-500"> Indexável</label>
             <div class="sm:col-span-4"><button class="<?= $btn ?>">Salvar faceta</button></div>
         </form>
         <div class="space-y-2 text-xs">
             <?php foreach ($facetas as $f): ?>
                 <div class="bg-slate-900 rounded-lg px-4 py-3 flex justify-between gap-3 items-center">
                     <div><a class="text-sky-400" target="_blank" href="/brindes/<?= e($f['categoria_slug']) ?>/material/<?= e($f['valor_slug']) ?>">/brindes/<?= e($f['categoria_slug']) ?>/material/<?= e($f['valor_slug']) ?></a> <span class="text-slate-500">· <?= e($f['valor_label']) ?> · <?= $f['seo_indexavel'] ? 'indexável' : 'noindex' ?><?= $f['volume_busca'] ? ' · ' . (int) $f['volume_busca'] . '/mês' : '' ?></span></div>
-                    <form method="post" action="/settings-admin/seo"><?= $hid('faceta_del', 'facetas') ?><input type="hidden" name="id" value="<?= (int) $f['id'] ?>"><button class="text-red-300 hover:text-red-200"><span class="material-symbols-outlined text-base">delete</span></button></form>
+                    <div class="flex gap-2"><a href="/settings-admin/seo?faceta_id=<?= (int) $f['id'] ?>#facetas" class="<?= $btnSec ?>">Editar</a>
+                    <form method="post" action="/settings-admin/seo"><?= $hid('faceta_del', 'facetas') ?><input type="hidden" name="id" value="<?= (int) $f['id'] ?>"><button class="text-red-300 hover:text-red-200"><span class="material-symbols-outlined text-base">delete</span></button></form></div>
                 </div>
             <?php endforeach; ?>
         </div>

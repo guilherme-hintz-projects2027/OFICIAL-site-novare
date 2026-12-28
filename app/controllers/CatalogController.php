@@ -134,11 +134,11 @@ final class CatalogController
         // Frase com gênero certo ("Canetas Personalizadas", "Brindes de Tecnologia Personalizados")
         $rotulo = $cat ? (trim((string) ($cat['rotulo_seo'] ?? '')) ?: "{$nomeCat} Personalizados") : '';
         if ($faceta) {
-            $h1    = "{$nomeCat} de {$faceta['valor_label']}: {$rotulo} com Logo";
-            $title = "{$nomeCat} de {$faceta['valor_label']} — {$rotulo}";
+            $h1    = trim((string) ($faceta['h1'] ?? '')) ?: "{$nomeCat} de {$faceta['valor_label']}: {$rotulo} com Logo";
+            $title = trim((string) ($faceta['seo_title'] ?? '')) ?: "{$nomeCat} de {$faceta['valor_label']} — {$rotulo}";
             // mesmo gênero do rótulo da categoria ("Canetas Personalizadas" -> personalizadas)
             $persCat = preg_match('/personalizad[oa]s/iu', $rotulo, $mg) ? mb_strtolower($mg[0], 'UTF-8') : 'personalizados';
-            $desc  = $faceta['seo_description'] ?? sprintf(
+            $desc  = trim((string) ($faceta['seo_description'] ?? '')) ?: sprintf(
                 '%s de %s %s com a logo da sua empresa. %d modelos, pedido mínimo informado em cada produto. Orçamento pelo WhatsApp na Novare Brindes.',
                 $nomeCat, $faceta['valor_label'], $persCat, $total
             );

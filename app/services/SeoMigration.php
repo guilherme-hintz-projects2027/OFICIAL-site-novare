@@ -19,7 +19,7 @@ require_once __DIR__ . '/Seo.php';
  */
 final class SeoMigration
 {
-    public const VERSAO = 4; // 4: tabela blog_posts
+    public const VERSAO = 5; // 4: tabela blog_posts; 5: h1/title/description próprios da faceta
 
     /**
      * Categorias canônicas: nome (= valor gravado em produtos.categoria) => [slug, aliases].
@@ -206,6 +206,14 @@ final class SeoMigration
             if (!self::tabelaExiste($pdo, $nome)) {
                 $pdo->exec($ddl);
                 $r['tabelas']++;
+            }
+        }
+
+        // faceta com texto próprio ("Copos Térmicos Personalizados" em vez de "Canecas e Copos de Aço Inox")
+        foreach (['h1' => 'VARCHAR(190) NULL', 'seo_title' => 'VARCHAR(70) NULL', 'seo_description' => 'VARCHAR(180) NULL'] as $nome => $def) {
+            if (!self::colunaExiste($pdo, 'seo_facetas', $nome)) {
+                $pdo->exec("ALTER TABLE seo_facetas ADD COLUMN {$nome} {$def}");
+                $r['colunas']++;
             }
         }
 
