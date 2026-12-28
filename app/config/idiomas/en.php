@@ -37,6 +37,7 @@ return [
     'Buscar produtos' => 'Search products',
     'Fale com o Nosso Time >' => 'Talk to Our Team >',
     'Fale com o Nosso Time' => 'Talk to Our Team',
+    'Sob Medida' => 'Custom Made',
     'Rastrear' => 'Track',
     'Sobre' => 'About',
     'Todos os Brindes' => 'All Products',

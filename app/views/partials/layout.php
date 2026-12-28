@@ -154,6 +154,10 @@ $entidade = is_array($entidade) ? $entidade : [];
                     Fale com o Nosso Time &gt;
                 </a>
                 <div class="flex items-center gap-5 text-secondary">
+                    <a href="https://3d.novarebrindes.com.br/" class="flex flex-col items-center cursor-pointer group text-center">
+                        <span class="material-symbols-outlined group-hover:text-primary transition-colors">design_services</span>
+                        <span class="text-[10px] font-bold uppercase mt-1 whitespace-nowrap">Sob Medida</span>
+                    </a>
                     <a href="https://rastreamento.correios.com.br/app/index.php" target="_blank" rel="noopener" class="flex flex-col items-center cursor-pointer group text-center">
                         <span class="material-symbols-outlined group-hover:text-primary transition-colors">package_2</span>
                         <span class="text-[10px] font-bold uppercase mt-1">Rastrear</span>
