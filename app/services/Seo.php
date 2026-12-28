@@ -129,20 +129,24 @@ final class Seo
         if (self::$categorias !== null) {
             return self::$categorias;
         }
-        self::$categorias = Cache::remember('seo:categorias', 3600, static function (): array {
-            try {
-                $rows = Database::connection()
-                    ->query('SELECT * FROM categorias ORDER BY ordem ASC, nome ASC')
-                    ->fetchAll();
-            } catch (Throwable $e) {
-                return []; // migração ainda não rodou
+        // A falha do banco NUNCA pode ir para o cache: uma lista vazia guardada por
+        // 1h fazia todas as páginas de categoria responderem 404 (28/12/2026).
+        try {
+            $map = Cache::get('seo:categorias');
+            if (!is_array($map) || $map === []) {
+                $map = [];
+                foreach (Database::connection()->query('SELECT * FROM categorias ORDER BY ordem ASC, nome ASC')->fetchAll() as $r) {
+                    $map[mb_strtolower(trim((string) $r['nome']), 'UTF-8')] = $r;
+                }
+                if ($map !== []) {
+                    Cache::put('seo:categorias', $map, 3600);
+                }
             }
-            $map = [];
-            foreach ($rows as $r) {
-                $map[mb_strtolower(trim((string) $r['nome']), 'UTF-8')] = $r;
-            }
-            return $map;
-        });
+        } catch (Throwable $e) {
+            error_log('[Seo] categorias: ' . $e->getMessage());
+            return []; // banco fora ou migração pendente: tenta de novo no próximo request
+        }
+        self::$categorias = $map;
         return self::$categorias;
     }
 
@@ -610,9 +614,9 @@ final class Seo
     public static function faq(string $entidade, ?string $entidadeId = null, int $limite = 6, bool $incluirGlobal = true): array
     {
         $chave = 'seo:faq:' . $entidade . ':' . ($entidadeId ?? '') . ':' . (int) $incluirGlobal;
-        return Cache::remember($chave, 3600, static function () use ($entidade, $entidadeId, $limite, $incluirGlobal): array {
-            $rows = [];
-            try {
+        try {
+            return Cache::remember($chave, 3600, static function () use ($entidade, $entidadeId, $limite, $incluirGlobal): array {
+                $rows = [];
                 $pdo = Database::connection();
                 if ($entidadeId !== null) {
                     $st = $pdo->prepare('SELECT pergunta, resposta FROM seo_faq WHERE entidade = :e AND entidade_id = :id ORDER BY ordem, id');
@@ -626,11 +630,12 @@ final class Seo
                     // sem globais cadastradas no admin, completa com as perguntas padrão do site
                     $rows = array_merge($rows, $globais ?: self::faqPadrao());
                 }
-            } catch (Throwable $e) {
-                $rows = $incluirGlobal ? self::faqPadrao() : [];
-            }
-            return array_slice(array_values($rows), 0, $limite);
-        });
+                return array_slice(array_values($rows), 0, $limite);
+            });
+        } catch (Throwable $e) {
+            // fora do cache de propósito: a falha não pode durar 1h
+            return $incluirGlobal ? array_slice(self::faqPadrao(), 0, $limite) : [];
+        }
     }
 
     /** Perguntas padrão (visíveis + schema). Substituídas pelo admin via seo_faq global. */

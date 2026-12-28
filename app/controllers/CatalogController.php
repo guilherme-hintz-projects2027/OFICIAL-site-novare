@@ -58,6 +58,7 @@ final class CatalogController
     {
         $cat = Seo::categoriaPorSlug($slug);
         if ($cat === null) {
+            $this->exigirCategoriasCarregadas();
             $this->erro404();
             return;
         }
@@ -69,6 +70,7 @@ final class CatalogController
     {
         $cat = Seo::categoriaPorSlug($catSlug);
         if ($cat === null || $atributo !== 'material') {
+            $this->exigirCategoriasCarregadas();
             $this->erro404();
             return;
         }
@@ -506,6 +508,17 @@ final class CatalogController
     // HELPERS
     // ============================================================
 
+    /**
+     * Banco fora do ar não é "página não existe": 404 manda o Google tirar a
+     * categoria do índice, 500 manda ele voltar depois.
+     */
+    private function exigirCategoriasCarregadas(): void
+    {
+        if (Seo::categorias() === []) {
+            throw new RuntimeException('Tabela de categorias indisponível.');
+        }
+    }
+
     private function redirect(string $path, int $status = 301): void
     {
         $url = str_starts_with($path, 'http') ? $path : Seo::host() . $path;
@@ -545,17 +558,17 @@ final class CatalogController
     /** @return array<int,array> facetas promovidas de uma categoria (links reais em path) */
     private function facetasPromovidas(string $catSlug): array
     {
-        return Cache::remember('facetas:' . $catSlug, 3600, static function () use ($catSlug): array {
-            try {
+        try {
+            return Cache::remember('facetas:' . $catSlug, 3600, static function () use ($catSlug): array {
                 $st = Database::connection()->prepare(
                     'SELECT atributo, valor_slug, valor_label FROM seo_facetas WHERE categoria_slug = :c AND seo_indexavel = 1 ORDER BY valor_label'
                 );
                 $st->execute([':c' => $catSlug]);
                 return $st->fetchAll();
-            } catch (Throwable $e) {
-                return [];
-            }
-        });
+            });
+        } catch (Throwable $e) {
+            return []; // falha de banco não vai para o cache
+        }
     }
 
     private function materialPorSlug(string $categoriaNome, string $valorSlug): ?string
@@ -582,14 +595,14 @@ final class CatalogController
     /** @return array<int,array{slug:string,titulo:string}> */
     private function ocasioesIndexaveis(int $limite): array
     {
-        return Cache::remember('ocasioes:idx:' . $limite, 3600, static function () use ($limite): array {
-            try {
+        try {
+            return Cache::remember('ocasioes:idx:' . $limite, 3600, static function () use ($limite): array {
                 return Database::connection()
                     ->query("SELECT slug, titulo FROM seo_ocasioes WHERE seo_indexavel = 1 ORDER BY id LIMIT {$limite}")
                     ->fetchAll();
-            } catch (Throwable $e) {
-                return [];
-            }
-        });
+            });
+        } catch (Throwable $e) {
+            return []; // falha de banco não vai para o cache
+        }
     }
 }
