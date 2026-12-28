@@ -180,6 +180,11 @@ try {
             (new BlogController())->post($m[1]);
             break;
 
+        // lista enxuta do catálogo para as sugestões do campo de busca
+        case (bool) preg_match('#^/busca/indice-(pt|en)\.json$#', $path, $m):
+            $controller->indiceBusca($m[1]);
+            break;
+
         case $path === '/busca':
             $controller->busca();
             break;

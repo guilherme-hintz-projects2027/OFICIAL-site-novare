@@ -138,14 +138,7 @@ $entidade = is_array($entidade) ? $entidade : [];
             </div>
 
             <!-- Wide Search Bar -->
-            <form class="flex-grow w-full max-w-3xl" action="<?= url('/busca') ?>" method="get" role="search">
-                <div class="relative group">
-                    <input class="w-full bg-surface-container-low border-none rounded-full py-3 px-6 pr-12 text-sm focus:ring-2 focus:ring-primary/40 focus:bg-white transition-all outline-none" name="q" placeholder="Procure por canetas, squeezes ou kits personalizados..." type="search" value="<?= e(q('q') ?? '') ?>" aria-label="Buscar produtos">
-                    <button type="submit" class="absolute right-4 top-1/2 -translate-y-1/2 text-outline hover:text-primary transition-colors flex items-center">
-                        <span class="material-symbols-outlined">search</span>
-                    </button>
-                </div>
-            </form>
+            <?php partial('busca'); ?>
 
             <!-- Actions Row -->
             <div class="flex items-center gap-6">

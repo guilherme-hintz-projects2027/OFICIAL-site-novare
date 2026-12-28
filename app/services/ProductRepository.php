@@ -28,6 +28,19 @@ final class ProductRepository
         'nome'       => 'p.nome ASC',
     ];
 
+    /** Erros de digitação e plurais que a busca corrige (também usado nas sugestões do campo). */
+    public const ERROS_COMUNS = [
+        'moxila' => 'mochila', 'moxilas' => 'mochila', 'mochilas' => 'mochila',
+        'squeze' => 'squeeze', 'squezes' => 'squeeze', 'squezee' => 'squeeze', 'squezees' => 'squeeze',
+        'esquize' => 'squeeze', 'esquizes' => 'squeeze',
+        'canete' => 'caneta', 'canetes' => 'caneta', 'canetas' => 'caneta',
+        'carteiras' => 'carteira', 'cartira' => 'carteira', 'cartiras' => 'carteira',
+        'moleskini' => 'moleskine', 'moleskines' => 'moleskine', 'moleskine' => 'moleskine',
+        'cadernos' => 'caderno', 'caderneta' => 'caderno', 'cadernetas' => 'caderno',
+        'copos' => 'copo', 'canecas' => 'caneca', 'chaveiros' => 'chaveiro',
+        'mousepad' => 'mouse pad', 'mousepads' => 'mouse pad',
+    ];
+
     /** Expressão MATCH(...) compatível com o índice FULLTEXT REAL (memoizada por requisição). */
     private ?string $ftMatchExpr = null;
     private bool $ftResolved = false;
@@ -187,18 +200,6 @@ final class ProductRepository
                 $listaCoresDb = [];
             }
             
-            $errosComuns = [
-                'moxila' => 'mochila', 'moxilas' => 'mochila', 'mochilas' => 'mochila',
-                'squeze' => 'squeeze', 'squezes' => 'squeeze', 'squezee' => 'squeeze', 'squezees' => 'squeeze',
-                'esquize' => 'squeeze', 'esquizes' => 'squeeze',
-                'canete' => 'caneta', 'canetes' => 'caneta', 'canetas' => 'caneta',
-                'carteiras' => 'carteira', 'cartira' => 'carteira', 'cartiras' => 'carteira',
-                'moleskini' => 'moleskine', 'moleskines' => 'moleskine', 'moleskine' => 'moleskine',
-                'cadernos' => 'caderno', 'caderneta' => 'caderno', 'cadernetas' => 'caderno',
-                'copos' => 'copo', 'canecas' => 'caneca', 'chaveiros' => 'chaveiro',
-                'mousepad' => 'mouse pad', 'mousepads' => 'mouse pad',
-            ];
-            
             foreach ($palavras as $palavra) {
                 $palavraSemAcento = ProductMapper::normalizar($palavra);
                 $palavraLower = mb_strtolower($palavra, 'UTF-8');
@@ -216,8 +217,8 @@ final class ProductRepository
                     continue;
                 }
                 
-                if (isset($errosComuns[$palavraLower])) {
-                    $novasPalavras[] = $errosComuns[$palavraLower];
+                if (isset(self::ERROS_COMUNS[$palavraLower])) {
+                    $novasPalavras[] = self::ERROS_COMUNS[$palavraLower];
                 } else {
                     $novasPalavras[] = $palavra;
                 }
@@ -387,6 +388,14 @@ final class ProductRepository
             ]);
             return $st->fetchAll();
         });
+    }
+
+    /** Tudo que a busca pode mostrar (mesmo critério da listagem), só com o que a sugestão usa. */
+    public function indiceBusca(): array
+    {
+        [$where] = $this->construirWhere([]);
+        return $this->pdo->query('SELECT p.sku_pai, p.slug, p.nome, p.imagem_principal, p.imagem_local
+            FROM produtos p WHERE ' . implode(' AND ', $where) . ' ORDER BY p.created_at DESC, p.id DESC')->fetchAll();
     }
 
     /** Total de produtos listáveis numa categoria (portão de categoria + resumo da página). */

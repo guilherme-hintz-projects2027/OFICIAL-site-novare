@@ -247,6 +247,31 @@ final class CatalogController
         ], 'Busca: ' . $termo, $meta);
     }
 
+    /**
+     * /busca/indice-{pt|en}.json: nome, endereço e foto de tudo que está à venda.
+     * O navegador baixa uma vez e procura sozinho, então digitar não gera consulta ao banco.
+     */
+    public function indiceBusca(string $idioma): void
+    {
+        $indice = Cache::remember('indice_busca:' . $idioma, 3600, function () use ($idioma): array {
+            $itens = [];
+            foreach ($this->repo->indiceBusca() as $p) {
+                $nome = Seo::nomeLegivel((string) $p['nome']);
+                $en   = $idioma === 'en' ? NomeIngles::traduzir($nome) : null;
+                $item = [$en ?? $nome, Seo::urlProduto($p), ImagemLocal::url($p), (string) $p['sku_pai']];
+                if ($en !== null) {
+                    $item[] = $nome; // quem digita em português no site em inglês também acha
+                }
+                $itens[] = $item;
+            }
+            return ['itens' => $itens, 'erros' => ProductRepository::ERROS_COMUNS];
+        });
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: public, max-age=3600');
+        header('X-Robots-Tag: noindex');
+        echo json_encode($indice, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
     // ============================================================
     // PRODUTO
     // ============================================================
