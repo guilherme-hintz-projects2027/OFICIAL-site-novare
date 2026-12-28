@@ -168,7 +168,7 @@ $entidade = is_array($entidade) ? $entidade : [];
     </header>
 
     <!-- Navigation Menu -->
-    <nav class="glass-nav sticky top-0 z-50 shadow-sm border-b border-surface-container">
+    <nav class="glass-nav sticky z-50 shadow-sm border-b border-surface-container menu-topo">
         <div class="max-w-7xl mx-auto px-6 h-14 flex items-center justify-between">
             <div class="flex items-center gap-6 overflow-x-auto no-scrollbar py-2 w-full lg:w-auto">
                 <a class="text-slate-600 hover:text-primary transition-colors text-sm font-medium whitespace-nowrap <?= $requestPath === '/brindes' && empty(q('sustentavel')) ? 'text-primary font-bold border-b-2 border-primary pb-1' : '' ?>" href="<?= url(Seo::urlHub()) ?>">Todos os Brindes</a>

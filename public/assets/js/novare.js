@@ -12,6 +12,14 @@
         });
     }
 
+    /* ---------- Altura da tarja: o menu fixo para logo abaixo dela ---------- */
+    const faixa = document.querySelector('.tarja');
+    if (faixa && window.ResizeObserver) {
+        new ResizeObserver(function () {
+            document.documentElement.style.setProperty('--tarja', faixa.offsetHeight + 'px');
+        }).observe(faixa);
+    }
+
     /* ---------- Tarja do topo: frases em slide, 3 s cada ---------- */
     const tarja = document.querySelector('[data-tarja]');
     if (tarja && tarja.children.length > 1) {

@@ -9,6 +9,8 @@
 <style>
     /* z-index acima das sugestões da busca (60): ao rolar, elas passam por baixo da tarja */
     .tarja { position: sticky; top: 0; z-index: 70; background: #006590; color: #fff; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .025em; }
+    /* o menu também é fixo: para logo abaixo da tarja. novare.js mede a altura real em --tarja */
+    .menu-topo { top: var(--tarja, 32px); }
     .tarja-linha { max-width: 80rem; margin: 0 auto; padding: 4px 24px; min-height: 32px; display: flex; align-items: center; gap: 12px; }
     /* todas as frases na mesma célula: a altura é a da maior e a página não pula na troca */
     .tarja-frases { flex: 1 1 0; min-width: 0; display: grid; overflow: hidden; margin: 0; padding: 0; list-style: none; text-align: center; text-transform: uppercase; }
@@ -24,7 +26,7 @@
     .idioma svg { width: 20px; height: 14px; border-radius: 2px; display: block; }
     @media (min-width: 768px) { .tarja-linha::before { content: ''; flex: none; width: 112px; } .idioma { width: 112px; justify-content: flex-end; } }
     @media (max-width: 767px) { .idioma span { display: none; } .idioma button { padding: 5px; } }
-    @media (max-width: 767px) { .tarja { font-size: 11px; line-height: 14px; } .tarja-linha { padding: 4px 16px; } }
+    @media (max-width: 767px) { .menu-topo { top: var(--tarja, 36px); } .tarja { font-size: 11px; line-height: 14px; } .tarja-linha { padding: 4px 16px; } }
     @media (prefers-reduced-motion: reduce) { .tarja-frases li, .tarja-frases li.saiu { transform: none; transition: none; } }
 </style>
 <div class="tarja">
