@@ -264,7 +264,7 @@ final class Colecoes
     /** @param string[] $skus o número muda quando a importação é corrigida, para tentar de novo sem esperar */
     private static function assinatura(array $skus): string
     {
-        return md5('2|' . implode('|', $skus));
+        return md5('3|' . implode('|', $skus));
     }
 
     /**

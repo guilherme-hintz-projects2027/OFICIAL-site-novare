@@ -230,6 +230,18 @@ final class CatalogSync
     }
 
     /**
+     * A tabela de produção é de 01/06/2026, antes de `tags` entrar no schema: sem a
+     * coluna, toda gravação falhava com "Unknown column 'tags'". Aditivo, uma vez só,
+     * e fora da transação (ALTER TABLE faz commit implícito).
+     */
+    private function garantirTags(): void
+    {
+        if (!$this->pdo->query("SHOW COLUMNS FROM produtos LIKE 'tags'")->fetch()) {
+            $this->pdo->exec('ALTER TABLE produtos ADD COLUMN tags TEXT NULL');
+        }
+    }
+
+    /**
      * Upsert transacional de produtos, cores e fotos. Em erro, desfaz tudo e
      * repassa a exceção.
      *
@@ -239,6 +251,7 @@ final class CatalogSync
     private function gravarGrupos(array $grupos, string $syncStamp): array
     {
         $pdo = $this->pdo;
+        $this->garantirTags();
         // -----------------------------------------------------------
         // Statements reaproveitados
         // -----------------------------------------------------------
