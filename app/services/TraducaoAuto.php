@@ -86,8 +86,6 @@ TXT;
             $r['proxima'] = time() + self::DESCANSO;
         } else {
             $fim = time() + $segundos;
-            $ok  = $pdo->prepare('INSERT INTO traducoes (hash, texto, tentativas) VALUES (?, ?, 0) ON DUPLICATE KEY UPDATE texto = VALUES(texto), tentativas = 0');
-            $mal = $pdo->prepare('INSERT INTO traducoes (hash, texto, tentativas) VALUES (?, NULL, 1) ON DUPLICATE KEY UPDATE tentativas = tentativas + 1');
             while ($fila && time() < $fim) {
                 $lote = [];
                 $tam  = 0;
@@ -95,6 +93,10 @@ TXT;
                     $tam += strlen($fila[0]);
                     $lote[] = array_shift($fila);
                 }
+                // a resposta pode levar dezenas de segundos: devolve a conexão agora e abre outra depois,
+                // porque o MySQL da hospedagem derruba conexão parada ("server has gone away")
+                $ok = $mal = $pdo = null;
+                Database::reset();
                 $resp = $gemini->json(self::INSTRUCAO, (string) json_encode($lote, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 16384, 60);
                 if ($resp['http'] !== 200) {
                     // chave recusada, cota ou rede: não é culpa do texto. Guarda o motivo e tenta mais tarde
@@ -103,6 +105,9 @@ TXT;
                     array_unshift($fila, ...$lote);
                     break;
                 }
+                $pdo = Database::connection();
+                $ok  = $pdo->prepare('INSERT INTO traducoes (hash, texto, tentativas) VALUES (?, ?, 0) ON DUPLICATE KEY UPDATE texto = VALUES(texto), tentativas = 0');
+                $mal = $pdo->prepare('INSERT INTO traducoes (hash, texto, tentativas) VALUES (?, NULL, 1) ON DUPLICATE KEY UPDATE tentativas = tentativas + 1');
                 $en = $resp['json']['t'] ?? null;
                 $certo = is_array($en) && count($en) === count($lote);
                 foreach ($lote as $i => $pt) {

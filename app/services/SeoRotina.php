@@ -175,7 +175,8 @@ final class SeoRotina
 
             // também no fim: conversa com um serviço de fora e pode levar dezenas de segundos
             Settings::set('seo_rotina', $e);
-            self::passo($e, 'ingles', static fn (): ?array => TraducaoAuto::executar($pdo));
+            $pdo = null; // o passo anterior pode ter trocado a conexão; esta já não serve
+            self::passo($e, 'ingles', static fn (): ?array => TraducaoAuto::executar(Database::connection()));
 
             $e['ultima'] = date('Y-m-d H:i:s');
             Settings::set('seo_rotina', $e);
