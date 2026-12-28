@@ -60,8 +60,8 @@ final class SitemapGenerator
             return;
         }
         self::cabecalho();
-        // produtos levam a extensão de imagem (só a foto hospedada no nosso domínio)
-        $nsImagem = $tipo === 'produtos' ? ' xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"' : '';
+        // produtos e matérias levam a extensão de imagem (só a foto hospedada no nosso domínio)
+        $nsImagem = in_array($tipo, ['produtos', 'blog'], true) ? ' xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"' : '';
         echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"' . $nsImagem . '>' . "\n";
 
         switch ($tipo) {
@@ -105,7 +105,7 @@ final class SitemapGenerator
 
             case 'blog':
                 try {
-                    $posts = $pdo->query('SELECT slug, updated_at FROM blog_posts WHERE ' . BlogController::wherePublicado() . ' ORDER BY publicado_em DESC')->fetchAll();
+                    $posts = $pdo->query('SELECT slug, updated_at, imagem_capa FROM blog_posts WHERE ' . BlogController::wherePublicado() . ' ORDER BY publicado_em DESC')->fetchAll();
                 } catch (Throwable $e) {
                     $posts = [];
                 }
@@ -113,7 +113,8 @@ final class SitemapGenerator
                     self::url(Seo::canonical(Seo::urlBlog()), $posts[0]['updated_at']);
                 }
                 foreach ($posts as $b) {
-                    self::url(Seo::canonical(Seo::urlPost($b['slug'])), $b['updated_at']);
+                    $img = trim((string) $b['imagem_capa']) ?: (BlogImagem::capa((string) $b['slug'])['url'] ?? '');
+                    self::url(Seo::canonical(Seo::urlPost($b['slug'])), $b['updated_at'], str_starts_with($img, '/') ? urlAbsoluta($img) : null);
                 }
                 break;
 

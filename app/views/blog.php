@@ -34,7 +34,7 @@ $fmtData = static fn (?string $d): string => $d ? date('d/m/Y', strtotime($d)) :
                 <article class="group bg-white border border-surface-container rounded-2xl shadow-sm hover:shadow-md transition-shadow overflow-hidden flex flex-col">
                     <a href="<?= e(Seo::urlPost((string) $p['slug'])) ?>" class="block aspect-[16/9] bg-surface-container-low overflow-hidden">
                         <?php if (!empty($p['capa'])): ?>
-                            <img src="<?= e($p['capa']) ?>" alt="<?= e($p['imagem_alt'] ?: $p['titulo']) ?>" loading="lazy" decoding="async" class="w-full h-full object-contain p-4 group-hover:scale-105 transition-transform">
+                            <img src="<?= e($p['capa']) ?>" alt="<?= e($p['capa_alt']) ?>" loading="lazy" decoding="async" class="w-full h-full <?= str_starts_with($p['capa'], BlogImagem::DIR_REL) ? 'object-cover' : 'object-contain p-4' ?> group-hover:scale-105 transition-transform">
                         <?php endif; ?>
                     </a>
                     <div class="p-6 flex flex-col gap-3 flex-grow">

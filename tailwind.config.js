@@ -3,6 +3,7 @@
 module.exports = {
   content: [
     './app/views/**/*.php',   // inclui app/views/admin (painel usa o mesmo CSS)
+    './app/services/BlogImagem.php', // monta o HTML das fotos laterais do blog
     './public/assets/js/novare.js',
     './public/api/*.php',
   ],

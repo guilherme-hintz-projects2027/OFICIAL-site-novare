@@ -9,6 +9,7 @@ require_once __DIR__ . '/Seo.php';
 require_once __DIR__ . '/SeoGate.php';
 require_once __DIR__ . '/IndexNow.php';
 require_once __DIR__ . '/ImagemLocal.php';
+require_once __DIR__ . '/BlogImagem.php';
 require_once __DIR__ . '/ConteudoImport.php';
 
 /**
@@ -18,7 +19,8 @@ require_once __DIR__ . '/ConteudoImport.php';
  * cada 10 minutos no máximo, faz um pedaço pequeno do trabalho.
  *
  *   sempre      importa /conteudo (quando mudou), avisa o IndexNow das matérias
- *               que acabaram de entrar no ar e converte 8 fotos
+ *               que acabaram de entrar no ar, gera as imagens das matérias
+ *               novas ou editadas e converte 8 fotos do catálogo
  *   semanal     preenche o pedido mínimo que falta, reavalia o portão, envia ao
  *               IndexNow o que mudou, tenta de novo as fotos com erro e monta
  *               a lista de alertas que aparece no topo do painel
@@ -65,6 +67,14 @@ final class SeoRotina
         return is_array($e) ? $e : [];
     }
 
+    /** O painel chama ao salvar matéria: a próxima visita ao site já dispara a rotina. */
+    public static function antecipar(): void
+    {
+        $e = self::estado();
+        $e['proxima'] = 0;
+        Settings::set('seo_rotina', $e);
+    }
+
     /** @return array<string,mixed> o estado gravado, ou ['ocupada' => true] se já houver uma execução em andamento */
     public static function executar(bool $forcarSemanal = false, int $fotos = self::FOTOS_POR_VEZ): array
     {
@@ -105,6 +115,21 @@ final class SeoRotina
                 $urls = array_map(static fn ($s) => Seo::canonical(Seo::urlPost((string) $s)), $slugs);
                 $urls[] = Seo::canonical(Seo::urlBlog());
                 return ['em' => $ate, 'publicadas' => $slugs, 'indexnow' => IndexNow::enviar($urls)];
+            });
+
+            self::passo($e, 'blog_imagens', static function () use (&$e, $pdo, $forcarSemanal): ?array {
+                // só trabalha quando alguma matéria mudou, ficou coisa para trás ou passou uma semana (a XBZ pode ter trocado foto)
+                $ass = (string) $pdo->query("SELECT CONCAT(COUNT(*), '|', COALESCE(MAX(updated_at), '')) FROM blog_posts WHERE status = 'publicado'")->fetchColumn();
+                if (!$forcarSemanal && ($e['blog_imagens_assinatura'] ?? '') === $ass && (int) ($e['blog_imagens_em'] ?? 0) > time() - self::SEMANA) {
+                    return null;
+                }
+                $r = BlogImagem::gerar($pdo, 25);
+                if (!$r['faltam']) {
+                    $e['blog_imagens_assinatura'] = $ass;
+                    // com foto que não baixou, volta em 6 horas em vez de esperar a semana
+                    $e['blog_imagens_em'] = $r['erros'] > 0 ? time() - self::SEMANA + BlogImagem::TENTAR_ERRO_APOS : time();
+                }
+                return $r + ['em' => date('Y-m-d H:i:s')];
             });
 
             if ($forcarSemanal || (int) ($e['semanal_em'] ?? 0) < time() - self::SEMANA) {

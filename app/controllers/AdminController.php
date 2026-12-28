@@ -340,6 +340,7 @@ final class AdminController
                 } else {
                     $pdo->prepare('INSERT INTO blog_posts (slug, titulo, seo_title, seo_description, palavra_chave, resumo, corpo, faq, produtos_skus, categorias, imagem_capa, imagem_alt, status, publicado_em, updated_at) VALUES (:slug,:titulo,:st,:sd,:kw,:resumo,:corpo,:faq,:skus,:cats,:capa,:alt,:status,:pub,:upd)')->execute($dados);
                 }
+                SeoRotina::antecipar(); // gera as imagens da matéria na próxima visita ao site
                 $noAr = $status === 'publicado' && $publicadoEm !== null && strtotime($publicadoEm) <= time();
                 if ($noAr) {
                     $this->indexNowUrl(Seo::canonical(Seo::urlPost($slug)));

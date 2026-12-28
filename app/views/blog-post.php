@@ -3,12 +3,13 @@
  * Matéria do blog (/blog/{slug}).
  * Estrutura pensada para SEO e respostas de IA: H1 com a palavra-chave, lead
  * que responde a pergunta logo de cara, sumário com âncoras, H2 por subtema,
- * produtos citados com link interno, FAQ visível (= schema FAQPage) e CTA de orçamento.
+ * fotos dos produtos citados na lateral (entram no $corpo pelo BlogImagem), FAQ visível (= schema FAQPage) e CTA de orçamento.
  *
  * @var array       $post
  * @var string      $corpo     HTML já sanitizado, com id nos h2
  * @var array       $sumario   [[id, texto], ...]
  * @var string|null $capa
+ * @var string      $capa_alt
  * @var int         $minutos
  * @var array       $produtos
  * @var array       $faq
@@ -39,8 +40,9 @@ $msgWhats = 'Olá! Li a matéria "' . $post['titulo'] . '" no blog e quero um or
         <?php endforeach; ?>
     </nav>
 
-    <article class="max-w-3xl">
-        <header class="mb-8">
+    <article>
+        <div class="blog-topo">
+        <header class="max-w-3xl mb-8">
             <h1 class="text-3xl md:text-4xl font-black text-on-surface tracking-tighter leading-tight mb-4"><?= e($post['titulo']) ?></h1>
             <p class="text-xs text-slate-400 font-semibold mb-6">
                 Por Equipe Novare Brindes
@@ -53,12 +55,13 @@ $msgWhats = 'Olá! Li a matéria "' . $post['titulo'] . '" no blog e quero um or
 
         <?php if ($capa): ?>
             <figure class="mb-10 bg-white border border-surface-container rounded-2xl overflow-hidden">
-                <img src="<?= e($capa) ?>" alt="<?= e($post['imagem_alt'] ?: $post['titulo']) ?>" fetchpriority="high" decoding="async" class="w-full max-h-[420px] object-contain p-6">
+                <img src="<?= e($capa) ?>" alt="<?= e($capa_alt) ?>" fetchpriority="high" decoding="async" class="w-full aspect-video <?= str_starts_with($capa, BlogImagem::DIR_REL) ? 'object-cover' : 'object-contain p-6' ?>">
             </figure>
         <?php endif; ?>
+        </div>
 
         <?php if (count($sumario) >= 3): ?>
-            <nav class="mb-10 bg-surface-container-low rounded-2xl px-6 py-5" aria-label="Neste artigo">
+            <nav class="max-w-3xl mb-10 bg-surface-container-low rounded-2xl px-6 py-5" aria-label="Neste artigo">
                 <p class="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-3">Neste artigo</p>
                 <ol class="space-y-2 text-sm list-decimal list-inside">
                     <?php foreach ($sumario as [$id, $texto]): ?>
@@ -72,7 +75,7 @@ $msgWhats = 'Olá! Li a matéria "' . $post['titulo'] . '" no blog e quero um or
             <div class="blog-corpo"><?= $corpo ?></div>
         <?php endif; ?>
 
-        <div class="mt-10 bg-white border border-surface-container rounded-2xl shadow-sm px-6 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="max-w-3xl mt-10 bg-white border border-surface-container rounded-2xl shadow-sm px-6 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <p class="text-sm font-bold text-on-surface">Quer esses brindes com a logo da sua empresa? Mande a quantidade e a data de entrega que a gente monta o orçamento.</p>
             <a href="<?= e(whatsappLink($msgWhats)) ?>" target="_blank" rel="noopener nofollow" data-evento="orcamento_whatsapp" data-sku="blog:<?= e($post['slug']) ?>" class="inline-flex items-center justify-center gap-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black uppercase tracking-widest py-4 px-8 rounded-xl shadow-lg transition-all whitespace-nowrap">
                 <span class="material-symbols-outlined text-lg">chat</span> Pedir orçamento
@@ -82,7 +85,7 @@ $msgWhats = 'Olá! Li a matéria "' . $post['titulo'] . '" no blog e quero um or
 
     <?php if ($produtos): ?>
         <section class="mt-12">
-            <h2 class="text-lg font-black text-on-surface tracking-tight mb-6">Brindes citados nesta matéria</h2>
+            <h2 class="text-lg font-black text-on-surface tracking-tight mb-6">Brindes desta matéria</h2>
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6">
                 <?php foreach ($produtos as $p): ?>
                     <?php partial('card', ['p' => $p]); ?>

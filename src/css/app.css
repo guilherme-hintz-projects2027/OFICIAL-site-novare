@@ -40,6 +40,27 @@
     .blog-corpo th { @apply text-left font-bold text-on-surface bg-surface-container-low px-3 py-2 border border-surface-container; }
     .blog-corpo td { @apply px-3 py-2 border border-surface-container align-top; }
 
+    /* Matéria no computador: texto à esquerda, fotos dos brindes na lateral direita.
+       O texto mantém a largura de sempre (48rem); a lateral usa o espaço que sobrava vazio.
+       Em tela entre 1024 e 1280px o texto estreita um pouco para a foto não ficar miúda. */
+    .blog-corpo { display: flow-root; --texto: 48rem; }
+    .blog-corpo > *:not(.blog-lateral) { max-width: calc(var(--texto)); }
+    .blog-corpo > :first-child { margin-top: 0; }
+    .blog-lateral { @apply grid grid-cols-2 gap-3 my-5; }
+    .blog-lateral-1 { @apply grid-cols-1; }
+    .blog-lateral-extra { @apply hidden lg:grid; }
+    .blog-lateral a { @apply block no-underline; }
+    .blog-lateral img { @apply w-full h-auto aspect-square object-contain bg-white border border-surface-container rounded-2xl; }
+    .blog-lateral-1 img { @apply aspect-[3/2]; }
+    .blog-lateral figcaption { @apply mt-2 text-xs font-semibold text-on-surface leading-snug; }
+    .blog-lateral figcaption span { @apply block font-normal text-slate-500; }
+    .blog-lateral a:hover figcaption { @apply text-primary; }
+    @media (min-width: 1024px) {
+        .blog-corpo { --texto: min(48rem, 100% - 21rem); }
+        .blog-topo { display: grid; grid-template-columns: min(48rem, 100% - 21rem) minmax(0, 1fr); column-gap: 3rem; align-items: start; }
+        .blog-lateral { float: right; clear: right; width: calc(100% - var(--texto) - 3rem); margin: 0.25rem 0 1.75rem; }
+    }
+
     /* <details> do FAQ: esconde o marcador nativo */
     details > summary::-webkit-details-marker { display: none; }
 }

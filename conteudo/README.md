@@ -16,14 +16,20 @@ O que entra aqui vai para o site sozinho: push na `main`, o deploy envia o arqui
   "resumo": "Lead em texto puro.",
   "corpo": "<h2>...</h2><p>...</p>",
   "faq": "Pergunta 1?\nResposta 1.\n\nPergunta 2?\nResposta 2.",
-  "produtos_skus": "01306,08164",
+  "produtos_skus": "01326,14528,01306,08164",
   "categorias": "bolsas-e-mochilas,kits-e-conjuntos",
-  "imagem_alt": "Texto alternativo da capa",
   "publicado_em": "2027-01-09 09:00"
 }
 ```
 
 `publicado_em` é horário de São Paulo. Data futura fica agendada.
+
+**Imagens.** Não envie arquivo: a rotina busca as fotos no catálogo, converte para WebP e grava em `/assets/uploads/blog/` com nome descritivo (`garrafa-termica-inox-500ml-com-capa-personalizada-01116.webp`).
+
+1. Todo produto linkado no `corpo` aparece com foto na lateral, na altura do título em que foi citado.
+2. Os 4 primeiros `produtos_skus` formam a capa (`{slug}.webp`).
+3. SKU que está em `produtos_skus` e não está linkado no `corpo` preenche a lateral das partes sem produto (introdução, critério, tabela), só no computador.
+4. Para usar uma capa pronta, mande `imagem_capa` (URL) e `imagem_alt`.
 
 A matéria entra como **rascunho**, com o motivo no painel, se tiver menos de 700 palavras, title acima de 60 caracteres ou link para produto fora do ar.
 

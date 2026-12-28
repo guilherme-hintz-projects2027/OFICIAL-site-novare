@@ -32,6 +32,7 @@ final class BlogController
         $posts = $this->publicados(self::POR_PAGINA, ($pagina - 1) * self::POR_PAGINA);
         foreach ($posts as &$p) {
             $p['capa'] = $this->capa($p);
+            $p['capa_alt'] = self::capaAlt($p);
         }
         unset($p);
 
@@ -87,6 +88,7 @@ final class BlogController
         $palavras = str_word_count(strip_tags($post['resumo'] . ' ' . $corpo), 0, 'áàâãéêíóôõúüçÁÀÂÃÉÊÍÓÔÕÚÜÇ0123456789');
         $faq  = self::faqDoTexto((string) ($post['faq'] ?? ''));
         $capa = $this->capa($post, $produtos);
+        $corpo = BlogImagem::comLaterais(Database::connection(), $corpo, $skus);
 
         $url = Seo::urlPost((string) $post['slug']);
         $bc  = [['url' => '/', 'name' => 'Início'], ['url' => Seo::urlBlog(), 'name' => 'Blog'], ['url' => $url, 'name' => $post['titulo']]];
@@ -108,6 +110,7 @@ final class BlogController
             'corpo'       => $corpo,
             'sumario'     => $sumario,
             'capa'        => $capa,
+            'capa_alt'    => self::capaAlt($post),
             'minutos'     => max(1, (int) round($palavras / 200)),
             'produtos'    => $produtos,
             'faq'         => $faq,
@@ -186,10 +189,10 @@ final class BlogController
         return [$html, $sumario];
     }
 
-    /** Capa: imagem_capa do painel; senão a foto do 1o SKU citado (local, se já convertida). */
+    /** Capa: imagem_capa do painel; senão a montada com os produtos (BlogImagem); senão a foto do 1o SKU citado. */
     private function capa(array $post, ?array $produtos = null): ?string
     {
-        $capa = trim((string) ($post['imagem_capa'] ?? ''));
+        $capa = trim((string) ($post['imagem_capa'] ?? '')) ?: (BlogImagem::capa((string) $post['slug'])['url'] ?? '');
         if ($capa !== '') {
             return $capa;
         }
@@ -199,6 +202,13 @@ final class BlogController
         }
         $p = $produtos[0] ?? null;
         return $p ? (($p['imagem_local'] ?? '') ?: ($p['imagem_principal'] ?? null)) : null;
+    }
+
+    /** O alt do painel descreve a capa do painel. Na capa montada, o alt é a lista do que aparece nela. */
+    private static function capaAlt(array $post): string
+    {
+        $auto = trim((string) ($post['imagem_capa'] ?? '')) === '' ? (BlogImagem::capa((string) $post['slug'])['alt'] ?? '') : '';
+        return $auto ?: (trim((string) ($post['imagem_alt'] ?? '')) ?: (string) $post['titulo']);
     }
 
     private function adminLogado(): bool

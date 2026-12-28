@@ -109,14 +109,23 @@ final class ImagemLocal
         return $r;
     }
 
+    /** Abre uma imagem do fornecedor (URL) ou do próprio site (/assets/...). null se não der. */
+    public static function abrir(string $origem): ?GdImage
+    {
+        if (str_starts_with($origem, '/')) {
+            $origem = APP_ROOT_PATH() . '/public' . (string) parse_url($origem, PHP_URL_PATH);
+        }
+        $ctx = stream_context_create(['http' => ['timeout' => 12, 'user_agent' => 'NovareBrindes/1.0'], 'ssl' => ['verify_peer' => true]]);
+        $bin = @file_get_contents($origem, false, $ctx);
+        if ($bin === false || strlen($bin) < 100) {
+            return null;
+        }
+        return @imagecreatefromstring($bin) ?: null;
+    }
+
     private static function baixarEConverter(string $url, string $destino): bool
     {
-        $ctx = stream_context_create(['http' => ['timeout' => 12, 'user_agent' => 'NovareBrindes/1.0'], 'ssl' => ['verify_peer' => true]]);
-        $bin = @file_get_contents($url, false, $ctx);
-        if ($bin === false || strlen($bin) < 100) {
-            return false;
-        }
-        $src = @imagecreatefromstring($bin);
+        $src = self::abrir($url);
         if (!$src) {
             return false;
         }
