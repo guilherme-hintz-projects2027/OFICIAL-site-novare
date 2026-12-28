@@ -54,7 +54,7 @@
     if (busca && window.fetch) {
         const campo = busca.querySelector('input[name="q"]');
         const MUDAS = ['de', 'da', 'do', 'com', 'para', 'em', 'e', 'c', 'p', 'the', 'with', 'for', 'and', 'of'];
-        let indice = null;     // [{nome, url, foto, sku, palavras, extra}]
+        let indice = null;     // [{nome, url, foto, reserva, sku, palavras, extra}]
         let erros = {};
         let pedido = null;
         let ativo = -1;
@@ -81,7 +81,7 @@
                 .then(function (d) {
                     erros = d.erros || {};
                     indice = d.itens.map(function (i) {
-                        return { nome: i[0], url: i[1], foto: i[2], sku: i[3], skuBusca: normal(i[3]).replace(/[^a-z0-9]/g, ''), palavras: cortar(i[0]), extra: i[4] ? cortar(i[4]) : [] };
+                        return { nome: i[0], url: i[1], foto: i[2], reserva: i[5] || '', sku: i[3], skuBusca: normal(i[3]).replace(/[^a-z0-9]/g, ''), palavras: cortar(i[0]), extra: i[4] ? cortar(i[4]) : [] };
                     });
                     if (document.activeElement === campo) mostrar();
                 })
@@ -256,7 +256,10 @@
                     foto.alt = '';
                     foto.width = foto.height = 52;
                     foto.decoding = 'async';
-                    foto.onerror = function () { foto.style.visibility = 'hidden'; };
+                    foto.onerror = function () {
+                        // uma troca só: a nossa foto pela da XBZ; se nem ela abrir, fica sem foto
+                        if (p.reserva) { p.foto = p.reserva; p.reserva = ''; foto.src = p.foto; } else { foto.style.visibility = 'hidden'; }
+                    };
                     foto.src = p.foto;
                     const nome = criar('span', 'sug-nome');
                     destacar(nome, p.nome, termos);

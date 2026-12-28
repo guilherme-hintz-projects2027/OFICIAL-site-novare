@@ -258,9 +258,15 @@ final class CatalogController
             foreach ($this->repo->indiceBusca() as $p) {
                 $nome = Seo::nomeLegivel((string) $p['nome']);
                 $en   = $idioma === 'en' ? NomeIngles::traduzir($nome) : null;
-                $item = [$en ?? $nome, Seo::urlProduto($p), ImagemLocal::url($p), (string) $p['sku_pai']];
-                if ($en !== null) {
-                    $item[] = $nome; // quem digita em português no site em inglês também acha
+                $foto = ImagemLocal::url($p);
+                $xbz  = trim((string) ($p['imagem_principal'] ?? ''));
+                $item = [$en ?? $nome, Seo::urlProduto($p), $foto, (string) $p['sku_pai']];
+                $reserva = $xbz !== '' && $xbz !== $foto;
+                if ($en !== null || $reserva) {
+                    $item[] = $en !== null ? $nome : ''; // quem digita em português no site em inglês também acha
+                }
+                if ($reserva) {
+                    $item[] = $xbz; // a lista dura 1 hora: se a nossa foto sumir nesse meio tempo, usa a da XBZ
                 }
                 $itens[] = $item;
             }
