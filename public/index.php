@@ -63,7 +63,21 @@ Estoque::garantir();
 // Coleções dos banners (aditivo; grava as 11 primeiras uma única vez).
 Colecoes::garantir();
 
-$controller = new CatalogController();
+try {
+    $controller = new CatalogController();
+} catch (Throwable $e) {
+    // Sem banco a página saía em branco com erro 500. O 503 avisa o visitante e diz
+    // ao Google para voltar depois, sem tirar a página do índice.
+    error_log('[Front] ' . $e->getMessage());
+    http_response_code(503);
+    header('Retry-After: 30');
+    view('erro', [
+        'codigo' => 503,
+        'titulo' => 'Voltamos em instantes',
+        'msg'    => 'O site está com muitos acessos neste momento. Atualize a página em alguns segundos.',
+    ], 'Voltamos em instantes', ['indexavel' => false]);
+    exit;
+}
 
 try {
     switch (true) {
