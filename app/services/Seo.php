@@ -348,7 +348,7 @@ final class Seo
             return $v === '' ? null : $v;
         };
         return [
-            'prazo'    => $pega('prazo_producao_dias', 'prazo'),
+            'prazo'    => $pega('prazo_producao', 'prazo'),
             'tecnicas' => $pega('tecnicas_personalizacao', 'tecnicas'),
             'area'     => $pega('area_impressao', 'area'),
         ];

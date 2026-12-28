@@ -210,12 +210,19 @@ final class AdminController
 
         switch ($acao) {
             case 'portao':
+                if (!empty($_POST['ativo'])) {
+                    $stats = Settings::get('seo_portao_stats', null);
+                    $recusa = SeoGate::motivoParaNaoAtivar(is_array($stats) ? $stats : null);
+                    if ($recusa !== null) {
+                        return $recusa;
+                    }
+                }
                 Settings::set('seo_portao_ativo', !empty($_POST['ativo']));
                 return 'Portão de qualidade ' . (!empty($_POST['ativo']) ? 'ATIVADO: só produtos aprovados ficam indexáveis.' : 'desativado: todos os produtos com imagem seguem indexáveis (modo relatório).');
 
             case 'reavaliar':
                 $s = SeoGate::reavaliarCatalogo($pdo);
-                return sprintf('Portão reavaliado: %d de %d produtos aprovados.', $s['indexaveis'], $s['avaliados']);
+                return sprintf('Portão reavaliado: %d de %d produtos no ar aprovados.', $s['indexaveis'], $s['avaliados']);
 
             case 'operacional':
                 Settings::set('seo_operacional', ['prazo' => $t('prazo', 40), 'tecnicas' => $t('tecnicas', 255), 'area' => $t('area', 120)]);
@@ -241,7 +248,7 @@ final class AdminController
                     ':pr' => $t('prazo_producao', 40), ':tc' => $t('tecnicas_personalizacao', 255), ':ar' => $t('area_impressao', 120), ':id' => $id,
                 ]);
                 // reavalia só este produto
-                $p = $pdo->query("SELECT p.*, (SELECT COUNT(*) FROM imagens i JOIN variacoes v ON v.id = i.variacao_id WHERE v.produto_id = p.id AND v.ativo = 1) AS imagens FROM produtos p WHERE p.id = {$id}")->fetch();
+                $p = $pdo->query("SELECT p.* FROM produtos p WHERE p.id = {$id}")->fetch();
                 if ($p) {
                     $a = SeoGate::avaliarProduto($p);
                     $pdo->prepare('UPDATE produtos SET seo_indexavel = :i, seo_motivo = :m, seo_avaliado_em = NOW() WHERE id = :id')

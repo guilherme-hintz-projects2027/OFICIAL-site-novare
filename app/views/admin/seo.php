@@ -50,10 +50,10 @@ $taxa = $stats && $stats['avaliados'] ? round($stats['indexaveis'] / $stats['ava
     <!-- ============ PORTÃO DE QUALIDADE ============ -->
     <section id="portao" class="<?= $card ?>">
         <h2 class="text-lg font-black text-white flex items-center gap-2 mb-1"><span class="material-symbols-outlined text-sky-400">verified</span> Portão de qualidade</h2>
-        <p class="text-xs text-slate-400 mb-4">Decide quais produtos merecem o índice do Google. Desligado, só reporta (todos os produtos com imagem seguem indexáveis). Ligado, produto reprovado vira <code>noindex,follow</code> e sai do sitemap. <strong class="text-amber-300">Não ligue antes de ter conteúdo próprio: hoje a taxa de aprovação é o número abaixo.</strong></p>
+        <p class="text-xs text-slate-400 mb-4">Decide quais produtos merecem o índice do Google. Desligado, só reporta (todos os produtos com imagem seguem indexáveis). Ligado, produto reprovado vira <code>noindex,follow</code> e sai do sitemap. Para aprovar, o produto precisa de descrição própria de 60+ palavras que não seja cópia do fornecedor. <strong class="text-amber-300">O painel só deixa ligar com <?= (int) SeoGate::ATIVACAO_MINIMA ?>% aprovados: antes disso, ligar tira milhares de páginas do Google de uma vez.</strong></p>
         <?php if ($stats): ?>
             <div class="grid sm:grid-cols-3 gap-3 mb-4">
-                <div class="bg-slate-900 rounded-xl p-4"><div class="text-[10px] uppercase text-slate-500 font-bold">Avaliados</div><div class="text-2xl font-black text-white"><?= (int) $stats['avaliados'] ?></div></div>
+                <div class="bg-slate-900 rounded-xl p-4"><div class="text-[10px] uppercase text-slate-500 font-bold">Produtos no ar</div><div class="text-2xl font-black text-white"><?= (int) $stats['avaliados'] ?></div></div>
                 <div class="bg-slate-900 rounded-xl p-4"><div class="text-[10px] uppercase text-slate-500 font-bold">Aprovados</div><div class="text-2xl font-black <?= $taxa >= 40 ? 'text-emerald-400' : 'text-amber-300' ?>"><?= (int) $stats['indexaveis'] ?> <span class="text-sm font-bold">(<?= $taxa ?>%)</span></div></div>
                 <div class="bg-slate-900 rounded-xl p-4"><div class="text-[10px] uppercase text-slate-500 font-bold">Última avaliação</div><div class="text-sm font-bold text-slate-200"><?= e($stats['em'] ?? '') ?></div></div>
             </div>

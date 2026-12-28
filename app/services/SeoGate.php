@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/Settings.php';
 require_once __DIR__ . '/Seo.php';
+require_once __DIR__ . '/ProductMapper.php';
 
 /**
  * PORTÃO DE QUALIDADE.
@@ -20,17 +21,26 @@ require_once __DIR__ . '/Seo.php';
  * decisão via Seo::produtoIndexavel().
  *
  * Preço NÃO é critério: decisão de negócio é catálogo consultivo, sem preço.
+ * Prazo e técnica também NÃO são (28/12/2026): mudam por cliente e vêm no
+ * orçamento. Exigi-los travava a aprovação em 0% para sempre.
+ * Quantidade de fotos também não: a XBZ manda 1 foto por cor, então produto de
+ * cor única nunca passaria. Basta ter a foto principal.
+ *
+ * TRAVA: o portão só pode ser ligado com ATIVACAO_MINIMA % do catálogo no ar
+ * aprovado. Ligar antes disso tira milhares de páginas do Google de uma vez.
  */
 final class SeoGate
 {
     public const REGRAS = [
         'descricao_propria_min_palavras' => 60,
-        'imagens_min'                    => 2,
         'similaridade_max'               => 0.80,
     ];
 
+    /** % mínimo de aprovados (sobre o que está no ar) para o portão poder ser ligado. */
+    public const ATIVACAO_MINIMA = 40.0;
+
     /**
-     * @param array $p linha de produtos + ['imagens' => int]
+     * @param array $p linha de produtos
      * @return array{indexavel:bool,motivo:string}
      */
     public static function avaliarProduto(array $p): array
@@ -51,18 +61,9 @@ final class SeoGate
         } elseif (self::similaridade($propria, (string) ($p['descricao'] ?? '')) > $r['similaridade_max']) {
             $falhas[] = 'descricao_propria_copia_do_fornecedor';
         }
-        if ((int) ($p['imagens'] ?? 0) < $r['imagens_min']) {
-            $falhas[] = 'imagens_insuficientes';
-        }
-        if (empty($p['quantidade_minima'])) {
+        // mesma regra da página do produto: coluna ou faixa de preço
+        if (empty($p['quantidade_minima']) && !ProductMapper::quantidadeMinima($p['preco_base'] ?? null)) {
             $falhas[] = 'sem_quantidade_minima';
-        }
-        $op = Seo::operacional($p);
-        if ($op['prazo'] === null) {
-            $falhas[] = 'sem_prazo';
-        }
-        if ($op['tecnicas'] === null) {
-            $falhas[] = 'sem_tecnica';
         }
 
         return ['indexavel' => $falhas === [], 'motivo' => implode('|', $falhas)];
@@ -86,24 +87,23 @@ final class SeoGate
      * Reavalia o catálogo inteiro (rode no fim de toda sync). Guarda o resumo
      * em `configuracoes` para o admin mostrar taxa de aprovação e gargalos.
      *
-     * @return array{avaliados:int,indexaveis:int,motivos:array<string,int>,em:string}
+     * As contas são só sobre o que está NO AR (ativo, com foto e com estoque):
+     * produto fora do site já está fora do Google e só distorcia o percentual.
+     *
+     * @return array{avaliados:int,indexaveis:int,fora_do_ar:int,motivos:array<string,int>,em:string}
      */
     public static function reavaliarCatalogo(PDO $pdo, int $lote = 500): array
     {
-        $stats = ['avaliados' => 0, 'indexaveis' => 0, 'motivos' => [], 'em' => date('Y-m-d H:i:s')];
+        $stats = ['avaliados' => 0, 'indexaveis' => 0, 'fora_do_ar' => 0, 'motivos' => [], 'em' => date('Y-m-d H:i:s')];
         // Aquece o cache de Settings ANTES da transação: o 1º Settings::get() roda um
         // CREATE TABLE IF NOT EXISTS (DDL), e DDL faz commit implícito no MySQL.
-        Seo::operacional();
+        Settings::get('seo_portao_stats');
         $upd = $pdo->prepare('UPDATE produtos SET seo_indexavel = :i, seo_motivo = :m, seo_avaliado_em = NOW() WHERE id = :id');
         $offset = 0;
 
         while (true) {
             $st = $pdo->prepare(
-                "SELECT p.*, (
-                    SELECT COUNT(*) FROM imagens i JOIN variacoes v ON v.id = i.variacao_id
-                    WHERE v.produto_id = p.id AND v.ativo = 1
-                 ) AS imagens
-                 FROM produtos p ORDER BY p.id LIMIT :lim OFFSET :off"
+                'SELECT p.* FROM produtos p ORDER BY p.id LIMIT :lim OFFSET :off'
             );
             $st->bindValue(':lim', $lote, PDO::PARAM_INT);
             $st->bindValue(':off', $offset, PDO::PARAM_INT);
@@ -118,6 +118,10 @@ final class SeoGate
                 // só grava se mudou (evita bumpar updated_at de 3.500 linhas à toa)
                 if ((int) $p['seo_indexavel'] !== (int) $r['indexavel'] || (string) $p['seo_motivo'] !== ($r['motivo'] ?: '')) {
                     $upd->execute([':i' => (int) $r['indexavel'], ':m' => $r['motivo'] ?: null, ':id' => $p['id']]);
+                }
+                if (empty($p['ativo']) || empty($p['imagem_principal']) || !empty($p['esgotado'])) {
+                    $stats['fora_do_ar']++;
+                    continue;
                 }
                 $stats['avaliados']++;
                 if ($r['indexavel']) {
@@ -134,6 +138,27 @@ final class SeoGate
         arsort($stats['motivos']);
         Settings::set('seo_portao_stats', $stats);
         return $stats;
+    }
+
+    /**
+     * O portão pode ser ligado? Devolve null se sim, ou o motivo da recusa.
+     * Vale só para LIGAR: desligar é sempre permitido.
+     */
+    public static function motivoParaNaoAtivar(?array $stats): ?string
+    {
+        $avaliados = (int) ($stats['avaliados'] ?? 0);
+        if ($avaliados === 0) {
+            return 'Portão NÃO ativado: clique em "Reavaliar agora" antes.';
+        }
+        $aprovados = (int) ($stats['indexaveis'] ?? 0);
+        $taxa = $aprovados / $avaliados * 100;
+        if ($taxa >= self::ATIVACAO_MINIMA) {
+            return null;
+        }
+        return sprintf(
+            'Portão NÃO ativado: só %d de %d produtos no ar passam (%s%%). Ligar agora tiraria %d páginas do Google de uma vez. Libera a partir de %d%%.',
+            $aprovados, $avaliados, number_format($taxa, 1, ',', '.'), $avaliados - $aprovados, (int) self::ATIVACAO_MINIMA
+        );
     }
 
     /** Categoria: precisa de volume, intro própria e FAQ para ser indexável. */
