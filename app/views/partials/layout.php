@@ -16,6 +16,14 @@ if (!$cats) {
         $cats = [];
     }
 }
+// Ordem do menu: as categorias mais importantes primeiro, "Diversos" por último.
+// Antes era pela quantidade de produtos, e o Google lê o menu para escolher os links do site.
+$ordemMenu = array_flip(['canetas', 'cadernos-e-moleskines', 'bolsas-e-mochilas', 'garrafas-e-squeezes', 'canecas-e-copos', 'kits-e-conjuntos', 'chaveiros-e-acessorios', 'escritorio', 'tecnologia']);
+$catsMenu  = $cats;
+usort($catsMenu, static function (array $a, array $b) use ($ordemMenu): int {
+    $pos = static fn (array $c): int => ($c['slug'] ?? '') === 'diversos' ? 999 : ($ordemMenu[$c['slug'] ?? ''] ?? 100);
+    return $pos($a) <=> $pos($b);
+});
 $logoUrl = SiteContent::logoUrl();
 $meta    = $meta ?? [];
 
@@ -164,7 +172,7 @@ $entidade = is_array($entidade) ? $entidade : [];
         <div class="max-w-7xl mx-auto px-6 h-14 flex items-center justify-between">
             <div class="flex items-center gap-6 overflow-x-auto no-scrollbar py-2 w-full lg:w-auto">
                 <a class="text-slate-600 hover:text-primary transition-colors text-sm font-medium whitespace-nowrap <?= $requestPath === '/brindes' && empty(q('sustentavel')) ? 'text-primary font-bold border-b-2 border-primary pb-1' : '' ?>" href="<?= url(Seo::urlHub()) ?>">Todos os Brindes</a>
-                <?php foreach (array_slice($cats, 0, 9) as $c): ?>
+                <?php foreach (array_slice($catsMenu, 0, 9) as $c): ?>
                     <?php $active = ($catAtualSlug !== null && $catAtualSlug === ($c['slug'] ?? null)) ? 'text-primary font-bold border-b-2 border-primary pb-1' : ''; ?>
                     <a class="text-slate-600 hover:text-primary transition-colors text-sm font-medium whitespace-nowrap <?= $active ?>" href="<?= url(Seo::urlCategoria($c['categoria'])) ?>"><?= e($c['categoria']) ?></a>
                 <?php endforeach; ?>
