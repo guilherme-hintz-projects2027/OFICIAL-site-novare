@@ -69,7 +69,7 @@ final class SitemapGenerator
                 // lastmod honesto: a home muda quando o catálogo muda; as fixas, quando forem editadas
                 self::url(Seo::canonical('/'), self::maxLastmod($pdo, 'produtos', 'conteudo_alterado_em'));
                 self::url(Seo::canonical('/brindes'), self::maxLastmod($pdo, 'produtos', 'conteudo_alterado_em'));
-                foreach (['/sobre', '/atendimento', '/fidelidade'] as $p) {
+                foreach (['/sobre', '/atendimento', '/fidelidade', '/sob-medida-3d', '/sob-medida-3d/servicos', '/sob-medida-3d/modelos-3d'] as $p) {
                     self::url(Seo::canonical($p), null);
                 }
                 break;
@@ -176,6 +176,7 @@ final class SitemapGenerator
         $l[] = "- [Catálogo de brindes]({$h}/brindes): todas as categorias";
         $l[] = "- [Sobre a Novare Brindes]({$h}/sobre): quem somos e como trabalhamos";
         $l[] = "- [Atendimento B2B]({$h}/atendimento): como funciona o orçamento e a aprovação de arte";
+        $l[] = "- [Sob Medida 3D]({$h}/sob-medida-3d): impressão 3D, gravação a laser e corte em acrílico sob medida para empresas";
         $l[] = '';
         $l[] = '## Categorias';
         foreach ($repo->categorias() as $c) {

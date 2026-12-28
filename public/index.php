@@ -15,6 +15,7 @@ declare(strict_types=1);
  *   /{ocasiao}                          landing de ocasião (tabela seo_ocasioes)
  *   /blog, /blog/{slug}                 blog (tabela blog_posts)
  *   /idioma                             POST do botão PT/EN (volta para a página de origem)
+ *   /sob-medida-3d[/tela]               linha Sob Medida 3D (pasta "SITE SOB MEDIDA")
  *   /produto/{sku}, /catalogo           LEGADO -> 301
  */
 
@@ -60,6 +61,12 @@ if (!$ehLocal && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
 // Botão de idioma do topo: grava o cookie e volta para a mesma página (não usa o banco).
 if ($path === '/idioma') {
     Idioma::trocar();
+    exit;
+}
+
+// Linha Sob Medida 3D: telas próprias na pasta "SITE SOB MEDIDA", fora do catálogo.
+// Endereço que não existe lá segue adiante e cai no 404 do site.
+if (preg_match('#^/sob-medida-3d(/|$)#', $path) && is_file($sobMedida = APP_ROOT . '/SITE SOB MEDIDA/rota.php') && require $sobMedida) {
     exit;
 }
 

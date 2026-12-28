@@ -19,6 +19,7 @@ carrinho nem pagamento — toda a jornada termina em um **lead qualificado no Wh
 │  ├─ services/      XBZService · GeminiService · ProductRepository
 │  └─ views/         templates
 ├─ public/           RAIZ PÚBLICA (index.php, assets, api)
+├─ SITE SOB MEDIDA/  linha 3D em /sob-medida-3d (ver LEIA-ME.md da pasta)
 ├─ scripts/          schema.sql · migrate.php · seed.php · sync_xbz.php
 ├─ storage/          cache/ · logs/   (gerados em runtime)
 ├─ .env.example      modelo (versionado)
