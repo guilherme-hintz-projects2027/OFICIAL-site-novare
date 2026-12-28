@@ -153,11 +153,11 @@ if ($categorias) {
 </section>
 <?php endif; ?>
 
-<!-- Banners: arte pronta em 1920 × 1080, inteira e clicável (gerenciados no painel) -->
+<!-- Banners: arte pronta em 1600 × 1000, inteira e clicável (gerenciados no painel) -->
 <?php $banners = SiteContent::banners(); ?>
 <?php if ($banners): ?>
-<section class="w-full mb-16 select-none" id="hero-slider" aria-label="Destaques">
-    <div class="relative w-full mx-auto aspect-video overflow-hidden" style="max-width: 1920px;">
+<section class="hero mb-16 select-none" id="hero-slider" aria-label="Destaques">
+    <div class="hero-arte">
         <?php foreach ($banners as $bi => $b):
             $classe = 'hero-slide absolute inset-0 block ' . ($bi === 0 ? 'opacity-100 z-10' : 'opacity-0 z-0') . ' transition-all duration-1000 ease-in-out';
             $tag    = $b['link'] !== '' ? 'a' : 'div';
@@ -166,18 +166,15 @@ if ($categorias) {
             <?php if ($b['video']): ?>
                 <video class="w-full h-full object-cover" autoplay muted loop playsinline src="<?= e($b['imagem']) ?>"></video>
             <?php else: ?>
-                <img class="w-full h-full object-cover" src="<?= e($b['imagem']) ?>" alt="<?= e($b['alt']) ?>" width="1920" height="1080" decoding="async" <?= $bi === 0 ? 'fetchpriority="high"' : 'loading="lazy"' ?>>
+                <img class="w-full h-full object-cover" src="<?= e($b['imagem']) ?>" alt="<?= e($b['alt']) ?>" width="1600" height="1000" decoding="async" <?= $bi === 0 ? 'fetchpriority="high"' : 'loading="lazy"' ?>>
             <?php endif; ?>
         </<?= $tag ?>>
         <?php endforeach; ?>
     </div>
 
-    <?php if (count($banners) > 1): // abaixo da arte, para não cobrir nada dela ?>
-        <div class="flex justify-center gap-2.5 pt-4">
-            <?php foreach ($banners as $bi => $b): ?>
-                <button type="button" class="slider-bullet w-3 h-3 rounded-full shadow-sm <?= $bi === 0 ? 'bg-primary' : 'bg-slate-300' ?> transition-all duration-300" data-slide="<?= (int) $bi ?>" aria-label="Ir para o banner <?= (int) $bi + 1 ?>"></button>
-            <?php endforeach; ?>
-        </div>
+    <?php if (count($banners) > 1): ?>
+        <button type="button" class="hero-seta hero-seta-ant" data-passo="-1" aria-label="Banner anterior"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+        <button type="button" class="hero-seta hero-seta-prox" data-passo="1" aria-label="Próximo banner"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
     <?php endif; ?>
 </section>
 <?php endif; ?>
@@ -878,7 +875,6 @@ $depoimentos = [
 document.addEventListener('DOMContentLoaded', function () {
     // Lógica do Slider
     const slides = document.querySelectorAll('.hero-slide');
-    const bullets = document.querySelectorAll('.slider-bullet');
     let current = 0;
     let timer = null;
 
@@ -887,16 +883,12 @@ document.addEventListener('DOMContentLoaded', function () {
             slides[current].classList.remove('opacity-100', 'z-10');
             slides[current].classList.add('opacity-0', 'z-0');
             slides[current].inert = true;
-            bullets[current].classList.remove('bg-primary');
-            bullets[current].classList.add('bg-slate-300');
 
             current = idx;
 
             slides[current].classList.remove('opacity-0', 'z-0');
             slides[current].classList.add('opacity-100', 'z-10');
             slides[current].inert = false;
-            bullets[current].classList.remove('bg-slate-300');
-            bullets[current].classList.add('bg-primary');
         }
 
         function nextSlide() {
@@ -918,9 +910,9 @@ document.addEventListener('DOMContentLoaded', function () {
             if (timer) clearTimeout(timer);
         }
 
-        bullets.forEach(function (b, idx) {
+        document.querySelectorAll('.hero-seta').forEach(function (b) {
             b.addEventListener('click', function () {
-                showSlide(idx);
+                showSlide((current + Number(b.dataset.passo) + slides.length) % slides.length);
                 startTimer(); // Reinicia o timer ao interagir
             });
         });

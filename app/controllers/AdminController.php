@@ -12,7 +12,7 @@ final class AdminController
 {
     /** Tipos de imagem e dimensões mínimas (px) por uso — garante responsividade. */
     private const REGRAS_IMG = [
-        'banner'    => ['min_w' => 1920, 'min_h' => 1080, 'rotulo' => 'Banner', 'rec' => '1920 × 1080 px'],
+        'banner'    => ['min_w' => 1600, 'min_h' => 1000, 'rotulo' => 'Banner', 'rec' => '1600 × 1000 px'],
         'categoria' => ['min_w' => 300,  'min_h' => 300,  'rotulo' => 'Imagem de categoria', 'rec' => '600 × 600 px, quadrada'],
         'logo'      => ['min_w' => 120,  'min_h' => 40,   'rotulo' => 'Logotipo',           'rec' => 'PNG transparente, ~600 × 200 px'],
     ];
@@ -526,8 +526,8 @@ final class AdminController
             return [
                 'ok'      => true,
                 'url'     => $url,
-                'largura' => 1920,
-                'altura'  => 1080,
+                'largura' => 1600,
+                'altura'  => 1000,
                 'video'   => true
             ];
         }
@@ -553,8 +553,8 @@ final class AdminController
                 $w, $h, $regra['rotulo'], $regra['min_w'], $regra['min_h'], $regra['rec']
             )];
         }
-        if ($tipo === 'banner' && abs($w / $h - 16 / 9) > 0.02) {
-            return ['ok' => false, 'erro' => sprintf('A imagem tem %d×%d. O banner precisa ser 1920×1080 (16:9), senão seria cortado.', $w, $h)];
+        if ($tipo === 'banner' && abs($w / $h - 1.6) > 0.02) {
+            return ['ok' => false, 'erro' => sprintf('A imagem tem %d×%d. O banner precisa ser 1600×1000, senão seria cortado.', $w, $h)];
         }
         $bin = is_uploaded_file($f['tmp_name']) ? @file_get_contents($f['tmp_name']) : false;
         if ($bin === false || strlen($bin) !== (int) ($f['size'] ?? -1) || !Midia::imagemInteira($bin, $mime)) {

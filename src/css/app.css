@@ -61,6 +61,22 @@
         .blog-lateral { float: right; clear: right; width: calc(100% - var(--texto) - 3rem); margin: 0.25rem 0 1.75rem; }
     }
 
+    /* Banners da home: até 1600 × 1000, sempre inteiros na altura da tela.
+       No computador as setas ficam ao lado da arte; no celular, nos cantos de baixo,
+       para não cobrir texto nem produto. */
+    .hero { @apply relative; --larg: min(100%, 1600px, max(20rem, (100vh - 5rem) * 1.6)); }
+    .hero-arte { @apply relative mx-auto overflow-hidden; width: var(--larg); aspect-ratio: 16 / 10; }
+    .hero-seta { @apply absolute z-30 bottom-2 w-9 h-9 flex items-center justify-center rounded-full bg-white/90 text-primary border border-surface-container shadow-md transition-colors hover:bg-primary hover:text-white; }
+    .hero-seta-ant { left: 0.5rem; }
+    .hero-seta-prox { right: 0.5rem; }
+    @media (min-width: 768px) {
+        .hero { --larg: min(100% - 8rem, 1600px, max(20rem, (100vh - 5rem) * 1.6)); }
+        .hero-arte { @apply rounded-2xl; }
+        .hero-seta { @apply w-11 h-11 bottom-auto; top: 50%; transform: translateY(-50%); }
+        .hero-seta-ant { left: calc(50% - var(--larg) / 2 - 3.5rem); }
+        .hero-seta-prox { right: calc(50% - var(--larg) / 2 - 3.5rem); }
+    }
+
     /* <details> do FAQ: esconde o marcador nativo */
     details > summary::-webkit-details-marker { display: none; }
 }

@@ -55,8 +55,8 @@ $cont = array_count_values(array_column($itens, 'situacao'));
                 <div class="bg-slate-900 border border-slate-700 rounded-xl p-3 flex flex-wrap items-center gap-4">
                     <a href="?n=<?= $c['id'] ?>" class="flex items-center gap-4 flex-grow min-w-0" style="flex-basis: 16rem;">
                         <span class="text-sm font-black text-sky-400"><?= $num ?></span>
-                        <span class="w-24 aspect-video rounded-lg bg-slate-800 border border-slate-700 overflow-hidden flex-shrink-0">
-                            <?php if ($b && !$b['perdida']): ?><img src="<?= e($b['imagem']) ?>" alt="" class="w-full h-full object-cover" loading="lazy"><?php endif; ?>
+                        <span class="w-24 aspect-[16/10] rounded-lg bg-slate-800 border border-slate-700 overflow-hidden flex-shrink-0">
+                            <?php if ($b && !$b['perdida']): ?><img src="<?= e($b['previa']) ?>" alt="" class="w-full h-full object-cover" loading="lazy"><?php endif; ?>
                         </span>
                         <span class="min-w-0">
                             <strong class="block text-sm text-white"><?= e($c['nome']) ?></strong>

@@ -156,7 +156,7 @@ final class SiteContent
     }
 
     /**
-     * Banners do hero, prontos para a página: arte pronta em 1920 × 1080 e o destino.
+     * Banners do hero, prontos para a página: arte pronta em 1600 × 1000 e o destino.
      * Ficam de fora o banner oculto, o de coleção fora do ar e o que perdeu a
      * imagem. O site nunca mostra banner quebrado ou que leva a uma página vazia.
      *
@@ -191,6 +191,7 @@ final class SiteContent
                 'cta_link' => (string) ($x['cta_link'] ?? ''),
                 'colecao'  => $n,
                 'oculto'   => !empty($x['oculto']),
+                'previa'   => self::comVersao(Midia::url($x['imagem'] ?? '')),
                 'perdida'  => Midia::url($x['imagem'] ?? '') === '',
                 'aviso'    => match (true) {
                     $n === 0 || $colecoes === null => '',
@@ -201,6 +202,15 @@ final class SiteContent
                 },
             ];
         }, array_values(array_filter(is_array($b) ? $b : self::bannersPadrao(), 'is_array')));
+    }
+
+    /**
+     * Arte do pacote do site fica 1 ano no cache do navegador: o tamanho do arquivo
+     * no endereço faz a arte trocada aparecer na hora. Envio do painel já tem nome único.
+     */
+    private static function comVersao(string $url): string
+    {
+        return str_starts_with($url, '/assets/images/') ? $url . '?v=' . (int) @filesize(dirname(__DIR__, 2) . '/public' . $url) : $url;
     }
 
     private static function prepararBanners(array $lista): array
@@ -218,7 +228,7 @@ final class SiteContent
                 $alt = ucfirst(str_replace('-', ' ', $m[1])) . ' para personalizar';
             }
             $r[] = [
-                'imagem'  => $img,
+                'imagem'  => self::comVersao($img),
                 'link'    => $link,
                 'alt'     => $alt ?: 'Brindes corporativos personalizados Novare Brindes',
                 'externo' => str_starts_with($link, 'http'),

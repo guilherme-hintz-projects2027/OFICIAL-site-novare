@@ -261,8 +261,8 @@ function midiaPreviewHtml(b) {
     if (b.perdida) return '<span class="text-[11px] text-red-300 px-2 text-center">Imagem perdida. Envie de novo.</span>';
     const ext = b.imagem.split('?')[0].split('.').pop().toLowerCase();
     return ['mp4', 'webm', 'ogg'].includes(ext)
-        ? '<video class="w-full h-full object-cover" src="' + esc(b.imagem) + '" autoplay muted loop playsinline></video>'
-        : '<img class="w-full h-full object-cover" src="' + esc(b.imagem) + '" alt="">';
+        ? '<video class="w-full h-full object-cover" src="' + esc(b.previa || b.imagem) + '" autoplay muted loop playsinline></video>'
+        : '<img class="w-full h-full object-cover" src="' + esc(b.previa || b.imagem) + '" alt="">';
 }
 function bannerMudou() { document.getElementById('banners-pendente').hidden = false; }
 function destinoHtml(b) {
@@ -282,7 +282,7 @@ function renderBanners() {
                 '<span class="material-symbols-outlined text-slate-500" title="Arraste para mudar a ordem">drag_indicator</span>' +
                 '<span class="text-[10px] font-black text-sky-400">#' + (i + 1) + '</span>' +
             '</div>' +
-            '<div class="w-full sm:w-48 aspect-video rounded-lg bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center flex-shrink-0"' + (b.oculto ? ' style="opacity:.35"' : '') + '>' + midiaPreviewHtml(b) + '</div>' +
+            '<div class="w-full sm:w-48 aspect-[16/10] rounded-lg bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center flex-shrink-0"' + (b.oculto ? ' style="opacity:.35"' : '') + '>' + midiaPreviewHtml(b) + '</div>' +
             '<div class="flex-grow space-y-3">' +
                 '<label class="block"><span class="block text-[11px] font-bold text-slate-400 mb-1">Ao clicar, abre</span>' +
                     '<select class="bn-destino w-full rounded-lg bg-slate-800 border border-slate-700 text-slate-100 text-xs px-2.5 py-1.5 outline-none focus:ring-1 focus:ring-sky-500/40">' + destinoHtml(b) + '</select></label>' +
@@ -309,7 +309,7 @@ function renderBanners() {
             const res = await apiUpload(this.files[0], 'banner');
             if (!res.ok) { msg.textContent = res.erro; msg.className = 'bn-msg text-[11px] text-red-300'; this.value = ''; return; }
             // guarda no próprio banner: se a ordem mudou durante o envio, não vai parar no errado
-            b.imagem = res.url; b.titulo = ''; b.perdida = false;
+            b.imagem = b.previa = res.url; b.titulo = ''; b.perdida = false;
             b.msg = 'Imagem enviada. Clique em "Salvar banners" para publicar.';
             bannerMudou();
             renderBanners();

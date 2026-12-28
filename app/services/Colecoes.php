@@ -261,6 +261,12 @@ final class Colecoes
         return is_array($i) ? $i : [];
     }
 
+    /** @param string[] $skus o número muda quando a importação é corrigida, para tentar de novo sem esperar */
+    private static function assinatura(array $skus): string
+    {
+        return md5('2|' . implode('|', $skus));
+    }
+
     /**
      * Busca na API da XBZ só os SKUs das coleções que faltam no site. Não mexe
      * em nenhum outro produto e nunca inativa nada.
@@ -282,7 +288,7 @@ final class Colecoes
             return null;
         }
         $ant = self::importacao();
-        $ass = md5(implode('|', $skus));
+        $ass = self::assinatura($skus);
         $espera = !empty($ant['ok']) ? self::SEMANA : 3600;
         if (!$forcar && ($ant['assinatura'] ?? '') === $ass && (int) ($ant['quando'] ?? 0) > time() - $espera) {
             return null;
@@ -295,20 +301,28 @@ final class Colecoes
         if ($lim !== '-1' && (int) $lim < 512 && !str_ends_with(strtoupper($lim), 'G')) {
             @ini_set('memory_limit', '512M');
         }
+        $erro = 'A XBZ não entregou a lista';
         try {
-            $itens = $buscar ? $buscar() : XBZService::fromEnv()->getListaDeProdutos(150);
-            $res   = CatalogSync::create()->importarSkus($itens, $skus);
+            try {
+                $itens = $buscar ? $buscar() : XBZService::fromEnv()->getListaDeProdutos(150);
+            } finally {
+                // a leitura demora e o MySQL da hospedagem derruba conexão parada ("server has gone away")
+                Database::reset();
+            }
+            $erro = 'A lista da XBZ chegou, mas não foi possível gravar os produtos';
+            $res  = CatalogSync::create()->importarSkus($itens, $skus);
             Settings::set('colecoes_atualizar', []);
             self::limpar();
             $r = [
-                'ok' => true, 'assinatura' => md5(implode('|', self::faltantes())), 'quando' => time(), 'em' => date('Y-m-d H:i:s'),
+                'ok' => true, 'assinatura' => self::assinatura(self::faltantes()), 'quando' => time(), 'em' => date('Y-m-d H:i:s'),
                 'novos' => $res['novos'], 'atualizados' => $res['atualizados'], 'sem_estoque' => $res['sem_estoque'],
                 'nao_encontrados' => $res['nao_encontrados'],
             ];
         } catch (Throwable $e) {
-            // a mensagem do cURL pode trazer o endereço com a credencial: não vai para a tela
-            error_log('[Colecoes] importação: ' . preg_replace('/(token|cnpj)=[^&\s]+/i', '$1=***', $e->getMessage()));
-            $r['erro'] = 'A XBZ não respondeu ou os dados não puderam ser gravados. Nada foi alterado.';
+            // a mensagem do cURL pode trazer o endereço com a credencial
+            $detalhe = (string) preg_replace(['#https?://\S+#i', '/(token|cnpj)=[^&\s]+/i'], ['(endereço)', '$1=***'], $e->getMessage());
+            error_log('[Colecoes] importação: ' . $detalhe);
+            $r['erro'] = $erro . ' (' . mb_substr($detalhe, 0, 160) . '). Nada foi alterado.';
         }
         Settings::set('colecoes_importacao', $r);
         return $r;
