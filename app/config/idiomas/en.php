@@ -11,6 +11,16 @@
  */
 return [
 'textos' => [
+    // pop up de saída
+    'Não vai' => "Don't go",
+    'embora!' => 'just yet!',
+    'Não achou o que procurava?' => "Didn't find what you were looking for?",
+    'Conte com a nossa curadoria.' => 'Let our team pick the right gifts for you.',
+    'Chamar no WhatsApp' => 'Chat on WhatsApp',
+    'Temos certeza que temos algo para você.' => 'We are sure we have something for you.',
+    'Não, obrigado' => 'No, thanks',
+    'Fechar' => 'Close',
+    'Olá! Não achei o que procurava no site e quero a ajuda da curadoria de vocês.' => "Hi! I couldn't find what I was looking for on your website and would like your team's help choosing.",
     // descrições das páginas (meta)
     'Atendimento corporativo B2B da Novare Brindes: consultoria para escolha do brinde, orçamento por quantidade, aprovação de arte e entrega para todo o Brasil.' => 'Novare Brindes B2B support: help choosing the right gift, quotes by quantity, artwork approval and delivery all over Brazil.',
     'Programa de fidelidade corporativo da Novare Brindes: benefícios, condições especiais e prioridade em lotes de brindes para empresas recorrentes.' => 'Novare Brindes corporate loyalty program: benefits, special terms and priority on gift orders for returning companies.',

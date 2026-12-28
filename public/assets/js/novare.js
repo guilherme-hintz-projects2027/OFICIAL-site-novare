@@ -314,6 +314,40 @@
         if (document.activeElement === campo) carregar();
     }
 
+    /* ---------- Pop up de saída: uma única vez por visitante ---------- */
+    const saida = document.querySelector('[data-saida]');
+    if (saida && saida.showModal && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+        const CHAVE = 'novare_saida';
+        let visto = false;
+        try { visto = !!localStorage.getItem(CHAVE); } catch (e) {}
+        const marcar = function () { visto = true; try { localStorage.setItem(CHAVE, new Date().toISOString().slice(0, 10)); } catch (e) {} };
+        if (!visto) {
+            const foto = saida.querySelector('[data-src]');
+            const inicio = Date.now();
+            const baixar = function () { setTimeout(function () { foto.src = foto.dataset.src; }, 1500); };
+            if (document.readyState === 'complete') baixar(); else window.addEventListener('load', baixar);
+
+            const abrir = function () {
+                let outraAba = false;
+                try { outraAba = !!localStorage.getItem(CHAVE); } catch (e) {}
+                if (visto || outraAba || document.querySelector('dialog[open]')) return;
+                marcar();
+                if (!foto.src) foto.src = foto.dataset.src;
+                saida.showModal();
+                pushEvent('popup_saida', { acao: 'abriu', page_location: window.location.href });
+            };
+            // só a saída pelo topo (fechar a aba, voltar, outro endereço), depois de 3 s na página
+            document.documentElement.addEventListener('mouseleave', function (e) {
+                if (e.clientY <= 8 && Date.now() - inicio > 3000) abrir();
+            });
+            // quem já chamou no WhatsApp não precisa ouvir "não vai embora"
+            document.addEventListener('click', function (e) { if (e.target.closest('a[href*="wa.me"]')) marcar(); });
+            saida.addEventListener('click', function (e) {
+                if (e.target === saida || e.target.closest('[data-saida-fechar], a')) saida.close();
+            });
+        }
+    }
+
     /* ---------- Página de produto: swatches + galeria + CTA ---------- */
     const prod = document.querySelector('[data-produto]');
     if (prod) {

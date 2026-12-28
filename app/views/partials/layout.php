@@ -247,6 +247,7 @@ $entidade = is_array($entidade) ? $entidade : [];
     </footer>
 
     <?php partial('chat'); ?>
+    <?php partial('saida'); ?>
 
     <script src="<?= asset('js/novare.js') ?>?v=<?= $jsVer ?>" defer></script>
 </body>
